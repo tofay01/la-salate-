@@ -1,5 +1,11 @@
 @import "tailwindcss";
 
+@custom-variant tv {
+  @media (orientation: landscape) and (min-width: 720px), (min-width: 1024px) {
+    @slot;
+  }
+}
+
 @layer base {
   :root {
     --bg-emerald-deep: #051E19;

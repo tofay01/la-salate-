@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg-emerald" cx="50%" cy="35%" r="70%">
+      <stop offset="0%" stop-color="#0D4438" />
+      <stop offset="60%" stop-color="#06241D" />
+      <stop offset="100%" stop-color="#031410" />
+    </radialGradient>
+    <linearGradient id="gold-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF0B3" />
+      <stop offset="45%" stop-color="#E4BD5A" />
+      <stop offset="100%" stop-color="#B6862B" />
+    </linearGradient>
+    <linearGradient id="arch-fill" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E4BD5A" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#051E19" stop-opacity="0.6" />
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded Square Emerald Base -->
+  <rect width="512" height="512" rx="108" fill="url(#bg-emerald)" />
+
+  <!-- Subtle Outer Gold Frame -->
+  <rect
+    x="26"
+    y="26"
+    width="460"
+    height="460"
+    rx="86"
+    fill="none"
+    stroke="url(#gold-grad)"
+    stroke-width="6"
+    stroke-opacity="0.65"
+  />
+
+  <!-- 8-Point Islamic Star Halo Behind Dome -->
+  <g transform="translate(256 256)" opacity="0.2" stroke="#F3D478" stroke-width="3" fill="none">
+    <rect x="-135" y="-135" width="270" height="270" rx="12" />
+    <rect x="-135" y="-135" width="270" height="270" rx="12" transform="rotate(45)" />
+  </g>
+
+  <!-- Crescent Moon Above Dome -->
+  <path
+    d="M276 74 A42 42 0 1 0 276 142 A33 33 0 1 1 276 74 Z"
+    fill="url(#gold-grad)"
+  />
+
+  <!-- Mosque Central Dome & Spire -->
+  <line x1="256" y1="138" x2="256" y2="165" stroke="url(#gold-grad)" stroke-width="7" stroke-linecap="round" />
+  <path
+    d="M148 272 C148 195, 200 162, 256 156 C312 162, 364 195, 364 272 Z"
+    fill="url(#gold-grad)"
+  />
+
+  <!-- Left & Right Minarets -->
+  <g fill="url(#gold-grad)">
+    <rect x="92" y="196" width="26" height="196" rx="4" />
+    <path d="M88 196 L105 154 L122 196 Z" />
+    <rect x="85" y="238" width="40" height="8" rx="3" />
+
+    <rect x="394" y="196" width="26" height="196" rx="4" />
+    <path d="M390 196 L407 154 L424 196 Z" />
+    <rect x="387" y="238" width="40" height="8" rx="3" />
+  </g>
+
+  <!-- Mosque Facade & Glowing Mihrab Arch -->
+  <rect x="128" y="272" width="256" height="122" rx="10" fill="#093329" stroke="url(#gold-grad)" stroke-width="6" />
+  <path
+    d="M204 394 V328 C204 294, 256 276, 256 276 C256 276, 308 294, 308 328 V394 Z"
+    fill="url(#arch-fill)"
+    stroke="url(#gold-grad)"
+    stroke-width="6"
+  />
+
+  <!-- Prayer Time Clock Hands Inside Mihrab -->
+  <circle cx="256" cy="340" r="24" fill="none" stroke="url(#gold-grad)" stroke-width="4.5" />
+  <path d="M256 325 V340 L267 347" fill="none" stroke="#FFF2C2" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+
+  <!-- Ground Base Line -->
+  <line x1="74" y1="396" x2="438" y2="396" stroke="url(#gold-grad)" stroke-width="8" stroke-linecap="round" />
+</svg>

@@ -94,10 +94,10 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
           </button>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <div className="grid grid-cols-1 tv:grid-cols-12 gap-6 items-center">
           {/* Compass Dial */}
-          <div className="lg:col-span-6 flex flex-col items-center justify-center">
-            <div className="relative w-64 h-64 sm:w-80 sm:h-80 flex items-center justify-center">
+          <div className="tv:col-span-6 flex flex-col items-center justify-center">
+            <div className="relative w-56 h-56 sm:w-64 sm:h-64 xl:w-80 xl:h-80 flex items-center justify-center">
               {/* Outer Gold Ring */}
               <div
                 className={`absolute inset-0 rounded-full border-2 transition-colors ${
@@ -188,7 +188,7 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
           </div>
 
           {/* Metrics & Controls */}
-          <div className="lg:col-span-6 space-y-4">
+          <div className="tv:col-span-6 space-y-4">
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-2xl border border-[#D4AF37]/25 bg-[#051E19]/75 p-4">
                 <div className="text-xs text-[#A8C0B8]">زاوية القبلة من الشمال</div>

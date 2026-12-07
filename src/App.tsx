@@ -375,8 +375,8 @@ export default function App() {
   return (
     <div
       className={`min-h-screen w-full relative flex flex-col text-[#F6F2E7] overflow-x-hidden ${
-        settings.oledShift ? 'oled-shift-active' : ''
-      }`}
+        activeTab === 'home' ? 'tv:h-dvh tv:overflow-hidden' : ''
+      } ${settings.oledShift ? 'oled-shift-active' : ''}`}
     >
       {/* Ambient Islamic Geometric Lattice Background */}
       <IslamicLatticePattern className="fixed inset-0 w-full h-full opacity-80 z-0" />
@@ -388,11 +388,11 @@ export default function App() {
       />
 
       {/* TOP BAR (Clean, 1-line, functional screensaver controls + brand title) */}
-      <header className="relative z-20 w-full max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 pt-3 sm:pt-4 pb-2 flex items-center justify-between gap-4">
+      <header className="relative z-20 w-full max-w-[1720px] mx-auto px-4 sm:px-6 tv:px-6 pt-2.5 pb-1.5 tv:pt-2.5 tv:pb-1.5 flex items-center justify-between gap-4 shrink-0">
         {/* Brand Zone */}
         <div className="flex items-center gap-2.5 shrink-0">
-          <MosqueBrandEmblem className="w-8 h-8 sm:w-10 sm:h-10" />
-          <h1 className="text-lg sm:text-2xl font-bold text-[#F8E4A0] whitespace-nowrap">
+          <MosqueBrandEmblem className="w-8 h-8 tv:w-9 tv:h-9" />
+          <h1 className="text-lg sm:text-xl tv:text-2xl font-bold text-[#F8E4A0] whitespace-nowrap">
             مواقيت الصلاة
           </h1>
         </div>
@@ -403,14 +403,14 @@ export default function App() {
             type="button"
             data-tv-focusable="true"
             onClick={() => handleUpdateSettings({ enableSound: !settings.enableSound })}
-            className="min-h-[44px] min-w-[44px] px-3 rounded-xl border border-[#D4AF37]/30 bg-[#07261F]/80 text-[#F3D478] hover:border-[#F3D478] flex items-center justify-center gap-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+            className="min-h-[40px] min-w-[40px] tv:min-h-[42px] px-3 rounded-xl border border-[#D4AF37]/30 bg-[#07261F]/80 text-[#F3D478] hover:border-[#F3D478] flex items-center justify-center gap-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer"
             aria-label={settings.enableSound ? 'كتم صوت الأذان' : 'تفعيل صوت الأذان'}
             title={settings.enableSound ? 'كتم صوت الأذان' : 'تفعيل صوت الأذان'}
           >
             {settings.enableSound ? (
-              <Volume2 className="w-4 h-4 sm:w-5 sm:h-5" />
+              <Volume2 className="w-4 h-4 tv:w-5 tv:h-5" />
             ) : (
-              <VolumeX className="w-4 h-4 sm:w-5 sm:h-5 text-[#8CA8A0]" />
+              <VolumeX className="w-4 h-4 tv:w-5 tv:h-5 text-[#8CA8A0]" />
             )}
             <span className="hidden md:inline whitespace-nowrap">
               {settings.enableSound ? 'الصوت مفعّل' : 'مكتوم'}
@@ -421,14 +421,14 @@ export default function App() {
             type="button"
             data-tv-focusable="true"
             onClick={handleToggleFullscreen}
-            className="min-h-[44px] min-w-[44px] px-3 rounded-xl border border-[#D4AF37]/30 bg-[#07261F]/80 text-[#F3D478] hover:border-[#F3D478] flex items-center justify-center gap-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+            className="min-h-[40px] min-w-[40px] tv:min-h-[42px] px-3 rounded-xl border border-[#D4AF37]/30 bg-[#07261F]/80 text-[#F3D478] hover:border-[#F3D478] flex items-center justify-center gap-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer"
             aria-label={isFullscreen ? 'إنهاء ملء الشاشة' : 'وضع شاشة التوقف الكاملة'}
             title={isFullscreen ? 'إنهاء ملء الشاشة' : 'وضع شاشة التوقف الكاملة'}
           >
             {isFullscreen ? (
-              <Minimize2 className="w-4 h-4 sm:w-5 sm:h-5" />
+              <Minimize2 className="w-4 h-4 tv:w-5 tv:h-5" />
             ) : (
-              <Maximize2 className="w-4 h-4 sm:w-5 sm:h-5" />
+              <Maximize2 className="w-4 h-4 tv:w-5 tv:h-5" />
             )}
             <span className="hidden sm:inline whitespace-nowrap">
               {isFullscreen ? 'تصغير' : 'شاشة توقف'}
@@ -438,11 +438,11 @@ export default function App() {
       </header>
 
       {/* MAIN SHELL: Landscape TV Sidebar + Content Canvas */}
-      <div className="relative z-10 flex-1 w-full max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-24 lg:pb-6 flex flex-col lg:flex-row gap-4 lg:gap-5">
+      <div className="relative z-10 flex-1 min-h-0 w-full max-w-[1720px] mx-auto px-3 sm:px-5 tv:px-6 pt-1 pb-20 tv:pb-3 flex flex-col tv:flex-row gap-3 tv:gap-4">
         {/* Right-Side Vertical Navigation Rail (Android TV & Desktop) */}
         <aside
           aria-label="القائمة الرئيسية"
-          className="hidden lg:flex flex-col gap-2.5 w-52 xl:w-56 shrink-0 self-start sticky top-4"
+          className="hidden tv:flex flex-col justify-center gap-2 w-40 lg:w-48 xl:w-52 shrink-0"
         >
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -453,13 +453,13 @@ export default function App() {
                 type="button"
                 data-tv-focusable="true"
                 onClick={() => setActiveTab(item.id)}
-                className={`min-h-[54px] w-full px-4 py-3 rounded-2xl flex items-center gap-3 text-base font-bold transition-all cursor-pointer whitespace-nowrap ${
+                className={`min-h-[44px] lg:min-h-[50px] w-full px-3.5 py-2.5 rounded-2xl flex items-center gap-2.5 text-sm lg:text-base font-bold transition-all cursor-pointer whitespace-nowrap ${
                   active
                     ? 'bg-gradient-to-l from-[#F5D67B] to-[#D4A543] text-[#051E19] shadow-[0_0_24px_rgba(243,212,120,0.35)]'
                     : 'border border-[#D4AF37]/25 bg-[#07261F]/85 text-[#D8E2DE] hover:border-[#D4AF37]/60 hover:bg-[#0A3128]'
                 }`}
               >
-                <Icon className={`w-5 h-5 shrink-0 ${active ? 'text-[#051E19]' : 'text-[#D4AF37]'}`} />
+                <Icon className={`w-4 h-4 lg:w-5 lg:h-5 shrink-0 ${active ? 'text-[#051E19]' : 'text-[#D4AF37]'}`} />
                 <span>{item.label}</span>
               </button>
             );
@@ -467,7 +467,7 @@ export default function App() {
         </aside>
 
         {/* Primary Viewport Canvas */}
-        <main className="flex-1 min-w-0 flex flex-col justify-center">
+        <main className="flex-1 min-w-0 min-h-0 flex flex-col justify-center">
           {activeTab === 'home' && (
             <ScreensaverHome
               now={now}
@@ -521,7 +521,7 @@ export default function App() {
       {/* ANDROID MOBILE BOTTOM TAB BAR (Thumb Zone, Compact <= 64px) */}
       <nav
         aria-label="التنقل السريع"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 h-16 bg-[#051D18]/95 backdrop-blur-md border-t border-[#D4AF37]/30 grid grid-cols-5 items-center px-1"
+        className="tv:hidden fixed bottom-0 left-0 right-0 z-30 h-16 bg-[#051D18]/95 backdrop-blur-md border-t border-[#D4AF37]/30 grid grid-cols-5 items-center px-1"
       >
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
