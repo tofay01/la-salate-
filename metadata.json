@@ -1,0 +1,6 @@
+{
+  "name": "مواقيت الصلاة — شاشة توقف إسلامية",
+  "description": "تطبيق مواقيت الصلاة ووقت الشروق والقبلة بطابع إسلامي أنيق مع إمكانية إضافة الأذان من الجهاز، متوافق مع هواتف Android وشاشات Android TV.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

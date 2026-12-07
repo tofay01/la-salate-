@@ -1,0 +1,12 @@
+{
+  "name": "مواقيت الصلاة",
+  "short_name": "مواقيت الصلاة",
+  "description": "شاشة توقف إسلامية لمواقيت الصلاة والشروق والقبلة والأذان المخصص",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#051E19",
+  "theme_color": "#06241E",
+  "lang": "ar",
+  "dir": "rtl"
+}
