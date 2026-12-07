@@ -1,0 +1,9 @@
+{
+  "appId": "com.prayertimes.screensaver",
+  "appName": "مواقيت الصلاة",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#051E19"
+  }
+}
