@@ -6,6 +6,7 @@ import {
   PrayerTimes,
   Qibla,
 } from 'adhan';
+import { TRANSLATIONS } from '../i18n/translations';
 import {
   CalculationMethodId,
   CityOption,
@@ -13,6 +14,7 @@ import {
   PrayerEntry,
   PrayerKey,
   PrayerScheduleSummary,
+  ResolvedLanguage,
 } from '../types';
 
 export const PRAYER_NAMES_AR: Record<PrayerKey, string> = {
@@ -64,13 +66,24 @@ function getAdhanParams(methodId: CalculationMethodId, madhabId: MadhabId): Calc
   return params;
 }
 
-export function formatPrayerClock(date: Date, use24Hour: boolean): string {
+export function formatPrayerClock(
+  date: Date,
+  use24Hour: boolean,
+  lang: ResolvedLanguage = 'ar'
+): string {
   const hours24 = date.getHours();
   const minutes = date.getMinutes().toString().padStart(2, '0');
   if (use24Hour) {
     return `${hours24.toString().padStart(2, '0')}:${minutes}`;
   }
-  const period = hours24 >= 12 ? 'م' : 'ص';
+  const period =
+    lang === 'ar'
+      ? hours24 >= 12
+        ? 'م'
+        : 'ص'
+      : hours24 >= 12
+      ? 'PM'
+      : 'AM';
   const hours12 = hours24 % 12 || 12;
   return `${hours12.toString().padStart(2, '0')}:${minutes} ${period}`;
 }
@@ -78,7 +91,8 @@ export function formatPrayerClock(date: Date, use24Hour: boolean): string {
 export function formatLiveClock(
   date: Date,
   use24Hour: boolean,
-  showSeconds: boolean
+  showSeconds: boolean,
+  lang: ResolvedLanguage = 'ar'
 ): { main: string; seconds: string; period: string } {
   const hours24 = date.getHours();
   const minutes = date.getMinutes().toString().padStart(2, '0');
@@ -90,7 +104,14 @@ export function formatLiveClock(
       period: '',
     };
   }
-  const period = hours24 >= 12 ? 'مساءً' : 'صباحاً';
+  const period =
+    lang === 'ar'
+      ? hours24 >= 12
+        ? 'مساءً'
+        : 'صباحاً'
+      : hours24 >= 12
+      ? 'PM'
+      : 'AM';
   const hours12 = hours24 % 12 || 12;
   return {
     main: `${hours12.toString().padStart(2, '0')}:${minutes}`,
@@ -99,23 +120,35 @@ export function formatLiveClock(
   };
 }
 
-export function formatGregorianDateAr(date: Date): string {
+export function formatGregorianDate(date: Date, lang: ResolvedLanguage = 'ar'): string {
+  const locale =
+    lang === 'ar' ? 'ar-SA-u-nu-latn' : lang === 'fr' ? 'fr-FR' : 'en-US';
   try {
-    return new Intl.DateTimeFormat('ar-SA-u-nu-latn', {
+    return new Intl.DateTimeFormat(locale, {
       weekday: 'long',
       day: 'numeric',
       month: 'long',
       year: 'numeric',
     }).format(date);
   } catch {
-    return date.toLocaleDateString('ar');
+    return date.toLocaleDateString(lang);
   }
 }
 
-export function formatHijriDateAr(date: Date, offsetDays: number): string {
+export function formatHijriDate(
+  date: Date,
+  offsetDays: number,
+  lang: ResolvedLanguage = 'ar'
+): string {
   const adjusted = new Date(date.getTime() + offsetDays * 86400000);
+  const locale =
+    lang === 'ar'
+      ? 'ar-SA-u-ca-islamic-umalqura-nu-latn'
+      : lang === 'fr'
+      ? 'fr-FR-u-ca-islamic-umalqura'
+      : 'en-US-u-ca-islamic-umalqura';
   try {
-    return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn', {
+    return new Intl.DateTimeFormat(locale, {
       day: 'numeric',
       month: 'long',
       year: 'numeric',
@@ -143,10 +176,24 @@ export function formatCountdownHMS(ms: number): string {
     .padStart(2, '0')}`;
 }
 
-export function formatArabicDurationPhrase(ms: number): string {
+export function formatDurationPhrase(ms: number, lang: ResolvedLanguage = 'ar'): string {
   const totalMin = Math.max(0, Math.ceil(ms / 60000));
   const h = Math.floor(totalMin / 60);
   const m = totalMin % 60;
+
+  if (lang === 'en') {
+    if (h > 0 && m > 0) return `${h}h ${m}m`;
+    if (h > 0) return `${h}h`;
+    if (m > 0) return `${m} min`;
+    return 'Less than a minute';
+  }
+
+  if (lang === 'fr') {
+    if (h > 0 && m > 0) return `${h}h ${m} min`;
+    if (h > 0) return `${h} h`;
+    if (m > 0) return `${m} min`;
+    return 'Moins d’une minute';
+  }
 
   const formatHours = (val: number) => {
     if (val === 1) return 'ساعة';
@@ -195,10 +242,12 @@ export function computePrayerSchedule(
   city: CityOption,
   methodId: CalculationMethodId,
   madhabId: MadhabId,
-  use24Hour: boolean
+  use24Hour: boolean,
+  lang: ResolvedLanguage = 'ar'
 ): PrayerScheduleSummary {
   const coordinates = new Coordinates(city.latitude, city.longitude);
   const params = getAdhanParams(methodId, madhabId);
+  const localizedPrayers = TRANSLATIONS[lang].prayers;
 
   const todayTimes = new PrayerTimes(coordinates, now, params);
   const tomorrow = new Date(now.getTime() + 86400000);
@@ -225,9 +274,9 @@ export function computePrayerSchedule(
     // After Isha: next prayer is tomorrow's Fajr
     nextPrayerEntry = {
       key: 'fajr',
-      nameAr: PRAYER_NAMES_AR.fajr,
+      nameAr: localizedPrayers.fajr,
       time: tomorrowTimes.fajr,
-      formattedTime: formatPrayerClock(tomorrowTimes.fajr, use24Hour),
+      formattedTime: formatPrayerClock(tomorrowTimes.fajr, use24Hour, lang),
       isSunrise: false,
       isNext: true,
       isPassed: false,
@@ -237,9 +286,9 @@ export function computePrayerSchedule(
     const target = rawOrder[nextIdx];
     nextPrayerEntry = {
       key: target.key,
-      nameAr: PRAYER_NAMES_AR[target.key],
+      nameAr: localizedPrayers[target.key],
       time: target.time,
-      formattedTime: formatPrayerClock(target.time, use24Hour),
+      formattedTime: formatPrayerClock(target.time, use24Hour, lang),
       isSunrise: target.key === 'sunrise',
       isNext: true,
       isPassed: false,
@@ -253,9 +302,9 @@ export function computePrayerSchedule(
     const isPassed = nextIdx === -1 ? false : idx < nextIdx;
     return {
       key: item.key,
-      nameAr: PRAYER_NAMES_AR[item.key],
+      nameAr: localizedPrayers[item.key],
       time: item.time,
-      formattedTime: formatPrayerClock(item.time, use24Hour),
+      formattedTime: formatPrayerClock(item.time, use24Hour, lang),
       isSunrise: item.key === 'sunrise',
       isNext,
       isPassed,
@@ -268,9 +317,9 @@ export function computePrayerSchedule(
   const sunriseRemainingMs = Math.max(0, targetSunriseTime.getTime() - nowMs);
   const sunriseEntry: PrayerEntry = {
     key: 'sunrise',
-    nameAr: PRAYER_NAMES_AR.sunrise,
+    nameAr: localizedPrayers.sunrise,
     time: targetSunriseTime,
-    formattedTime: formatPrayerClock(targetSunriseTime, use24Hour),
+    formattedTime: formatPrayerClock(targetSunriseTime, use24Hour, lang),
     isSunrise: true,
     isNext: nextPrayerEntry.key === 'sunrise',
     isPassed: !isSunriseUpcomingToday,

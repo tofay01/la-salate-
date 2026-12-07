@@ -1,11 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
+  BookOpen,
   Compass,
   Home,
   Info,
   Maximize2,
   Minimize2,
+  Pause,
+  Play,
   Settings,
   Volume2,
   VolumeX,
@@ -13,12 +16,15 @@ import {
 import { AboutView } from './components/AboutView';
 import { AdhanOverlay } from './components/AdhanOverlay';
 import { CityModal } from './components/CityModal';
-import { IslamicLatticePattern, MosqueBrandEmblem } from './components/IslamicArtwork';
+import { MosqueBrandEmblem } from './components/IslamicArtwork';
 import { NotificationsView } from './components/NotificationsView';
 import { QiblaView } from './components/QiblaView';
+import { QuranModal } from './components/QuranModal';
 import { ScreensaverHome } from './components/ScreensaverHome';
 import { SettingsView } from './components/SettingsView';
 import { CITIES } from './data/cities';
+import { buildSurahAudioUrl, QURAN_SURAHS } from './data/quranSurahs';
+import { getCityDisplayName, resolveSystemLanguage, TRANSLATIONS } from './i18n/translations';
 import {
   AppSettings,
   AudioSlot,
@@ -32,16 +38,19 @@ import {
 import {
   AdhanAudioController,
   deleteAdhanAudio,
+  getAdhanAudioRecord,
   getAllAdhanAudioMeta,
   saveAdhanAudio,
 } from './utils/audioStorage';
-import { computePrayerSchedule, PRAYER_NAMES_AR } from './utils/prayerService';
+import { computePrayerSchedule } from './utils/prayerService';
 import { useTvRemoteNavigation } from './utils/tvNavigation';
 
 const STORAGE_KEY = 'islamic_prayer_screensaver_settings_v1';
 
 const DEFAULT_SETTINGS: AppSettings = {
-  city: CITIES[0], // Riyadh
+  city: CITIES[0], // Fallback until GPS resolves
+  citySelectionMode: 'auto',
+  language: 'auto',
   calculationMethod: 'UmmAlQura',
   madhab: 'shafi',
   use24Hour: true,
@@ -62,6 +71,10 @@ const DEFAULT_SETTINGS: AppSettings = {
   adhanVolume: 0.85,
   keepScreenAwake: true,
   oledShift: false,
+  quranAutoPlayOnScreensaver: true,
+  quranReciterId: 'alafasy',
+  quranSurahNumber: 1,
+  quranVolume: 0.65,
 };
 
 function loadSavedSettings(): AppSettings {
@@ -72,6 +85,12 @@ function loadSavedSettings(): AppSettings {
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,
+      citySelectionMode: parsed.citySelectionMode ?? 'auto',
+      language: parsed.language ?? 'auto',
+      quranAutoPlayOnScreensaver: parsed.quranAutoPlayOnScreensaver ?? true,
+      quranReciterId: parsed.quranReciterId || 'alafasy',
+      quranSurahNumber: parsed.quranSurahNumber || 1,
+      quranVolume: typeof parsed.quranVolume === 'number' ? parsed.quranVolume : 0.65,
       alerts: {
         ...DEFAULT_SETTINGS.alerts,
         ...(parsed.alerts || {}),
@@ -83,14 +102,6 @@ function loadSavedSettings(): AppSettings {
   }
 }
 
-const NAV_ITEMS: { id: NavTabId; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: 'home', label: 'الرئيسية', icon: Home },
-  { id: 'qibla', label: 'القبلة', icon: Compass },
-  { id: 'notifications', label: 'التنبيهات', icon: Bell },
-  { id: 'settings', label: 'الإعدادات', icon: Settings },
-  { id: 'about', label: 'حول التطبيق', icon: Info },
-];
-
 export default function App() {
   const [settings, setSettings] = useState<AppSettings>(loadSavedSettings);
   const [activeTab, setActiveTab] = useState<NavTabId>('home');
@@ -98,28 +109,70 @@ export default function App() {
   const [cityModalOpen, setCityModalOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [wakeLockActive, setWakeLockActive] = useState(false);
+  const [systemLocaleTick, setSystemLocaleTick] = useState(0);
 
   const [audioMeta, setAudioMeta] = useState<Partial<Record<AudioSlot, StoredAudioMeta>>>({});
   const [previewPlayingSlot, setPreviewPlayingSlot] = useState<AudioSlot | null>(null);
+  const [quranModalOpen, setQuranModalOpen] = useState(false);
+  const [quranIsPlaying, setQuranIsPlaying] = useState(false);
+  const [quranIsLoading, setQuranIsLoading] = useState(false);
+  const [quranErrorMsg, setQuranErrorMsg] = useState<string | null>(null);
   const [adhanOverlayState, setAdhanOverlayState] = useState<{
     isOpen: boolean;
     prayerKey: PrayerKey;
-    prayerNameAr: string;
+    prayerName: string;
     audioSource: 'custom' | 'chime' | 'silent';
   }>({
     isOpen: false,
     prayerKey: 'dhuhr',
-    prayerNameAr: 'الظهر',
+    prayerName: 'الظهر',
     audioSource: 'chime',
   });
 
   const audioControllerRef = useRef<AdhanAudioController | null>(null);
+  const quranAudioRef = useRef<HTMLAudioElement | null>(null);
+  const quranObjectUrlRef = useRef<string | null>(null);
+  const activeQuranSourceKeyRef = useRef<string>('');
+  const quranAutoStartedRef = useRef<boolean>(false);
   const lastTriggeredRef = useRef<string>('');
   const wakeLockSentinelRef = useRef<{ release: () => Promise<void> } | null>(null);
 
   if (!audioControllerRef.current) {
     audioControllerRef.current = new AdhanAudioController();
   }
+
+  // Listen for OS/Browser language changes
+  useEffect(() => {
+    const onLangChange = () => setSystemLocaleTick((n) => n + 1);
+    window.addEventListener('languagechange', onLangChange);
+    return () => window.removeEventListener('languagechange', onLangChange);
+  }, []);
+
+  const resolvedLang = useMemo(
+    () => resolveSystemLanguage(settings.language),
+    [settings.language, systemLocaleTick]
+  );
+  const t = TRANSLATIONS[resolvedLang];
+  const cityLabel = getCityDisplayName(settings.city, resolvedLang);
+
+  // Sync HTML lang, dir, and document title
+  useEffect(() => {
+    document.documentElement.lang = resolvedLang;
+    document.documentElement.dir = resolvedLang === 'ar' ? 'rtl' : 'ltr';
+    document.title = t.appTitle;
+  }, [resolvedLang, t.appTitle]);
+
+  const navItems: { id: NavTabId; label: string; icon: React.ComponentType<{ className?: string }> }[] =
+    useMemo(
+      () => [
+        { id: 'home', label: t.nav.home, icon: Home },
+        { id: 'qibla', label: t.nav.qibla, icon: Compass },
+        { id: 'notifications', label: t.nav.notifications, icon: Bell },
+        { id: 'settings', label: t.nav.settings, icon: Settings },
+        { id: 'about', label: t.nav.about, icon: Info },
+      ],
+      [t.nav]
+    );
 
   // Persist settings
   useEffect(() => {
@@ -137,6 +190,64 @@ export default function App() {
       .catch(() => {});
   }, []);
 
+  // Automatic Geolocation on startup when mode is 'auto'
+  useEffect(() => {
+    if (settings.citySelectionMode !== 'auto') return;
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+
+    let cancelled = false;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        if (cancelled) return;
+        const lat = Math.round(pos.coords.latitude * 10000) / 10000;
+        const lng = Math.round(pos.coords.longitude * 10000) / 10000;
+
+        let nearest: CityOption | null = null;
+        let minDist = Infinity;
+        for (const c of CITIES) {
+          const d = Math.hypot(c.latitude - lat, c.longitude - lng);
+          if (d < minDist) {
+            minDist = d;
+            nearest = c;
+          }
+        }
+
+        const resolvedCity: CityOption =
+          nearest && minDist < 0.45
+            ? {
+                ...nearest,
+                latitude: lat,
+                longitude: lng,
+                isCustomGps: true,
+              }
+            : {
+                id: `gps-${lat}-${lng}`,
+                nameAr: 'موقعي الحالي (GPS)',
+                countryAr: `${lat.toFixed(2)}° , ${lng.toFixed(2)}°`,
+                latitude: lat,
+                longitude: lng,
+                defaultMethod: nearest?.defaultMethod ?? 'MuslimWorldLeague',
+                isCustomGps: true,
+              };
+
+        setSettings((prev) => ({
+          ...prev,
+          city: resolvedCity,
+          citySelectionMode: 'auto',
+          calculationMethod: nearest?.defaultMethod ?? prev.calculationMethod,
+        }));
+      },
+      () => {
+        // Silently keep fallback/saved city if denied
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 300000 }
+    );
+
+    return () => {
+      cancelled = true;
+    };
+  }, [settings.citySelectionMode]);
+
   // Live clock 1-second tick
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -145,14 +256,180 @@ export default function App() {
     return () => clearInterval(id);
   }, []);
 
-  // Track Fullscreen changes
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+  const audioMetaRef = useRef(audioMeta);
+  audioMetaRef.current = audioMeta;
+  const playErrorMsgRef = useRef(t.quran.playError);
+  playErrorMsgRef.current = t.quran.playError;
+
+  const pauseQuran = useCallback(() => {
+    const audio = quranAudioRef.current;
+    if (audio) {
+      audio.pause();
+    }
+    quranAutoStartedRef.current = false;
+    setQuranIsPlaying(false);
+    setQuranIsLoading(false);
+  }, []);
+
+  const ensureQuranAudio = useCallback(() => {
+    if (quranAudioRef.current) return quranAudioRef.current;
+    const audio = new Audio();
+    audio.preload = 'auto';
+    audio.onplaying = () => {
+      setQuranIsPlaying(true);
+      setQuranIsLoading(false);
+      setQuranErrorMsg(null);
+    };
+    audio.onwaiting = () => {
+      setQuranIsLoading(true);
+    };
+    audio.oncanplay = () => {
+      setQuranIsLoading(false);
+    };
+    audio.onpause = () => {
+      setQuranIsPlaying(false);
+    };
+    audio.onerror = () => {
+      setQuranIsPlaying(false);
+      setQuranIsLoading(false);
+      setQuranErrorMsg(playErrorMsgRef.current);
+    };
+    quranAudioRef.current = audio;
+    return audio;
+  }, []);
+
+  const startQuran = useCallback(
+    async (
+      overrideReciterId?: string,
+      overrideSurahNumber?: number,
+      fromScreensaver = false,
+      forceResetSource = false
+    ) => {
+      const audio = ensureQuranAudio();
+      const s = settingsRef.current;
+      const reciterId = overrideReciterId ?? s.quranReciterId;
+      const surahNumber = overrideSurahNumber ?? s.quranSurahNumber;
+      const localMeta = audioMetaRef.current.quran;
+
+      // Pause any Adhan preview before starting Quran
+      audioControllerRef.current?.stop();
+      setPreviewPlayingSlot(null);
+
+      quranAutoStartedRef.current = fromScreensaver;
+      audio.volume = Math.max(0, Math.min(1, s.quranVolume));
+      setQuranErrorMsg(null);
+
+      audio.onended = () => {
+        if (audioMetaRef.current.quran) {
+          audio.currentTime = 0;
+          audio.play().catch(() => {});
+          return;
+        }
+        const currSurah = settingsRef.current.quranSurahNumber;
+        const nextSurah = (currSurah % 114) + 1;
+        setSettings((prev) => ({ ...prev, quranSurahNumber: nextSurah }));
+        startQuran(settingsRef.current.quranReciterId, nextSurah, quranAutoStartedRef.current, true);
+      };
+
+      const sourceKey = localMeta
+        ? `local:${localMeta.updatedAt}:${localMeta.name}`
+        : `remote:${reciterId}:${surahNumber}`;
+
+      if (!forceResetSource && activeQuranSourceKeyRef.current === sourceKey && audio.src) {
+        try {
+          setQuranIsLoading(true);
+          await audio.play();
+        } catch {
+          setQuranIsLoading(false);
+          setQuranIsPlaying(false);
+          setQuranErrorMsg(playErrorMsgRef.current);
+        }
+        return;
+      }
+
+      if (quranObjectUrlRef.current) {
+        URL.revokeObjectURL(quranObjectUrlRef.current);
+        quranObjectUrlRef.current = null;
+      }
+
+      try {
+        setQuranIsLoading(true);
+        if (localMeta) {
+          const rec = await getAdhanAudioRecord('quran');
+          if (rec?.blob) {
+            const url = URL.createObjectURL(rec.blob);
+            quranObjectUrlRef.current = url;
+            audio.src = url;
+          } else {
+            audio.src = buildSurahAudioUrl(reciterId, surahNumber);
+          }
+        } else {
+          audio.src = buildSurahAudioUrl(reciterId, surahNumber);
+        }
+
+        activeQuranSourceKeyRef.current = sourceKey;
+        audio.load();
+        await audio.play();
+      } catch {
+        setQuranIsLoading(false);
+        setQuranIsPlaying(false);
+        setQuranErrorMsg(playErrorMsgRef.current);
+      }
+    },
+    [ensureQuranAudio]
+  );
+
+  // Sync Quran volume live
+  useEffect(() => {
+    if (quranAudioRef.current) {
+      quranAudioRef.current.volume = Math.max(0, Math.min(1, settings.quranVolume));
+    }
+  }, [settings.quranVolume]);
+
+  // Switch stream immediately if reciter changes while Quran is playing
+  useEffect(() => {
+    if (!quranIsPlaying || audioMeta.quran) return;
+    const expectedKey = `remote:${settings.quranReciterId}:${settings.quranSurahNumber}`;
+    if (activeQuranSourceKeyRef.current && activeQuranSourceKeyRef.current !== expectedKey) {
+      startQuran(settings.quranReciterId, settings.quranSurahNumber, quranAutoStartedRef.current, true);
+    }
+  }, [settings.quranReciterId, settings.quranSurahNumber, quranIsPlaying, audioMeta.quran, startQuran]);
+
+  // Cleanup Quran audio on unmount
+  useEffect(() => {
+    return () => {
+      if (quranAudioRef.current) {
+        quranAudioRef.current.pause();
+        quranAudioRef.current = null;
+      }
+      if (quranObjectUrlRef.current) {
+        URL.revokeObjectURL(quranObjectUrlRef.current);
+        quranObjectUrlRef.current = null;
+      }
+    };
+  }, []);
+
+  // Track Fullscreen changes & auto-stop auto-started Quran when exiting screensaver
   useEffect(() => {
     const handleFsChange = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
+      const fsActive = Boolean(document.fullscreenElement);
+      setIsFullscreen(fsActive);
+      if (fsActive) {
+        if (
+          settingsRef.current.quranAutoPlayOnScreensaver &&
+          (!quranAudioRef.current || quranAudioRef.current.paused)
+        ) {
+          startQuran(undefined, undefined, true);
+        }
+      } else if (quranAutoStartedRef.current) {
+        pauseQuran();
+      }
     };
     document.addEventListener('fullscreenchange', handleFsChange);
     return () => document.removeEventListener('fullscreenchange', handleFsChange);
-  }, []);
+  }, [startQuran, pauseQuran]);
 
   // Screen Wake Lock for Screensaver Mode
   const wakeLockSupported = typeof navigator !== 'undefined' && 'wakeLock' in navigator;
@@ -210,30 +487,31 @@ export default function App() {
         settings.city,
         settings.calculationMethod,
         settings.madhab,
-        settings.use24Hour
+        settings.use24Hour,
+        resolvedLang
       ),
-    [now, settings.city, settings.calculationMethod, settings.madhab, settings.use24Hour]
+    [now, settings.city, settings.calculationMethod, settings.madhab, settings.use24Hour, resolvedLang]
   );
 
   // Trigger Adhan Playback & Overlay
   const triggerAdhan = useCallback(
     async (prayerKey: PrayerKey) => {
-      const prayerNameAr = PRAYER_NAMES_AR[prayerKey];
+      const prayerName = t.prayers[prayerKey];
       const slot: AudioSlot = prayerKey === 'fajr' ? 'fajr' : 'regular';
 
+      // Pause Quran recitation so Adhan plays clearly
+      pauseQuran();
       setPreviewPlayingSlot(null);
 
       let source: 'custom' | 'chime' | 'silent' = 'silent';
       if (settings.enableSound && audioControllerRef.current) {
-        source = await audioControllerRef.current.play(slot, settings.adhanVolume, () => {
-          // Keep overlay open until dismissed or user stops
-        });
+        source = await audioControllerRef.current.play(slot, settings.adhanVolume);
       }
 
       setAdhanOverlayState({
         isOpen: true,
         prayerKey,
-        prayerNameAr,
+        prayerName,
         audioSource: source,
       });
 
@@ -245,18 +523,26 @@ export default function App() {
         try {
           new Notification(
             prayerKey === 'sunrise'
-              ? `حان الآن موعد الشروق — ${settings.city.nameAr}`
-              : `حان الآن موعد أذان ${prayerNameAr} — ${settings.city.nameAr}`
+              ? `${t.adhanOverlay.sunriseNow} — ${cityLabel.name}`
+              : `${t.adhanOverlay.adhanNow(prayerName)} — ${cityLabel.name}`
           );
         } catch {
           // Ignore notification failure on TV browsers
         }
       }
     },
-    [settings.enableSound, settings.adhanVolume, settings.enableNotifications, settings.city.nameAr]
+    [
+      t.prayers,
+      t.adhanOverlay,
+      settings.enableSound,
+      settings.adhanVolume,
+      settings.enableNotifications,
+      cityLabel.name,
+      pauseQuran,
+    ]
   );
 
-  // Automatic Prayer Time Checker (runs every second via `now`)
+  // Automatic Prayer Time Checker
   useEffect(() => {
     const nowMs = now.getTime();
     const dateStamp = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
@@ -274,7 +560,6 @@ export default function App() {
     }
   }, [now, schedule.entries, settings.alerts, triggerAdhan]);
 
-  // Update Audio Volume dynamically
   useEffect(() => {
     audioControllerRef.current?.setVolume(settings.adhanVolume);
   }, [settings.adhanVolume]);
@@ -330,6 +615,7 @@ export default function App() {
       setSettings((prev) => ({
         ...prev,
         city,
+        citySelectionMode: city.isCustomGps ? 'auto' : 'manual',
         calculationMethod: suggestedMethod ?? prev.calculationMethod,
       }));
     },
@@ -337,8 +623,17 @@ export default function App() {
   );
 
   const handleToggleFullscreen = useCallback(async () => {
+    const entering = !document.fullscreenElement;
+    if (
+      entering &&
+      settingsRef.current.quranAutoPlayOnScreensaver &&
+      !adhanOverlayState.isOpen &&
+      (!quranAudioRef.current || quranAudioRef.current.paused)
+    ) {
+      startQuran(undefined, undefined, true);
+    }
     try {
-      if (!document.fullscreenElement) {
+      if (entering) {
         await document.documentElement.requestFullscreen();
       } else {
         await document.exitFullscreen();
@@ -346,24 +641,69 @@ export default function App() {
     } catch {
       // Ignore if fullscreen blocked
     }
-  }, []);
+  }, [adhanOverlayState.isOpen, startQuran]);
 
-  const handlePrayerCardSelect = useCallback(
-    (entry: PrayerEntry) => {
-      if (entry.isNext || entry.key === 'sunrise') {
-        setActiveTab('notifications');
-      } else {
-        setActiveTab('notifications');
-      }
+  const handleToggleQuranPlay = useCallback(() => {
+    if (quranIsPlaying) {
+      pauseQuran();
+    } else {
+      startQuran(undefined, undefined, false);
+    }
+  }, [quranIsPlaying, pauseQuran, startQuran]);
+
+  const handleSelectSurah = useCallback(
+    (surahNumber: number) => {
+      setSettings((prev) => ({ ...prev, quranSurahNumber: surahNumber }));
+      startQuran(settingsRef.current.quranReciterId, surahNumber, false, true);
     },
-    []
+    [startQuran]
   );
 
-  // Android TV D-Pad / Keyboard Arrow Navigation
+  const handlePrevSurah = useCallback(() => {
+    const prev = settingsRef.current.quranSurahNumber <= 1 ? 114 : settingsRef.current.quranSurahNumber - 1;
+    handleSelectSurah(prev);
+  }, [handleSelectSurah]);
+
+  const handleNextSurah = useCallback(() => {
+    const next = (settingsRef.current.quranSurahNumber % 114) + 1;
+    handleSelectSurah(next);
+  }, [handleSelectSurah]);
+
+  const handleUploadLocalQuran = useCallback(
+    async (file: File) => {
+      const meta = await saveAdhanAudio('quran', file);
+      setAudioMeta((prev) => ({ ...prev, quran: meta }));
+      activeQuranSourceKeyRef.current = '';
+      if (quranIsPlaying) {
+        startQuran(undefined, undefined, false, true);
+      }
+    },
+    [quranIsPlaying, startQuran]
+  );
+
+  const handleDeleteLocalQuran = useCallback(async () => {
+    await deleteAdhanAudio('quran');
+    setAudioMeta((prev) => {
+      const next = { ...prev };
+      delete next.quran;
+      return next;
+    });
+    activeQuranSourceKeyRef.current = '';
+    if (quranIsPlaying) {
+      pauseQuran();
+    }
+  }, [quranIsPlaying, pauseQuran]);
+
+  const handlePrayerCardSelect = useCallback((_entry: PrayerEntry) => {
+    setActiveTab('notifications');
+  }, []);
+
   useTvRemoteNavigation({
     onBack: () => {
       if (adhanOverlayState.isOpen) {
         handleStopAdhan();
+      } else if (quranModalOpen) {
+        setQuranModalOpen(false);
       } else if (cityModalOpen) {
         setCityModalOpen(false);
       } else if (activeTab !== 'home') {
@@ -378,34 +718,81 @@ export default function App() {
         activeTab === 'home' ? 'tv:h-dvh tv:overflow-hidden' : ''
       } ${settings.oledShift ? 'oled-shift-active' : ''}`}
     >
-      {/* Ambient Islamic Geometric Lattice Background */}
-      <IslamicLatticePattern className="fixed inset-0 w-full h-full opacity-80 z-0" />
-
-      {/* Subtle Ambient Radial Glow */}
-      <div
+      <img
+        src="/assets/aistudio/Dark_Green_Zellige_Starburst_Mosaic_6f64dc49.png"
+        alt=""
         aria-hidden="true"
-        className="fixed inset-0 pointer-events-none z-0 bg-[radial-gradient(ellipse_at_top_left,rgba(212,175,55,0.08),transparent_50%),radial-gradient(ellipse_at_bottom_right,rgba(14,72,58,0.45),transparent_55%)]"
+        className="fixed inset-0 w-full h-full object-cover opacity-25 z-0 pointer-events-none select-none"
       />
 
-      {/* TOP BAR (Clean, 1-line, functional screensaver controls + brand title) */}
-      <header className="relative z-20 w-full max-w-[1720px] mx-auto px-4 sm:px-6 tv:px-6 pt-2.5 pb-1.5 tv:pt-2.5 tv:pb-1.5 flex items-center justify-between gap-4 shrink-0">
-        {/* Brand Zone */}
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 pointer-events-none z-0 bg-[linear-gradient(180deg,rgba(5,36,28,0.74)_0%,rgba(6,44,34,0.70)_50%,rgba(4,26,20,0.80)_100%)]"
+      />
+
+      {/* TOP BAR */}
+      <header className="relative z-20 w-full max-w-[1720px] mx-auto px-4 sm:px-6 tv:px-6 pt-2.5 pb-1.5 flex items-center justify-between gap-4 shrink-0">
         <div className="flex items-center gap-2.5 shrink-0">
           <MosqueBrandEmblem className="w-8 h-8 tv:w-9 tv:h-9" />
           <h1 className="text-lg sm:text-xl tv:text-2xl font-bold text-[#F8E4A0] whitespace-nowrap">
-            مواقيت الصلاة
+            {t.appTitle}
           </h1>
         </div>
 
-        {/* Functional Screensaver Controls */}
-        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          {/* Optional Quran Recitation Quick Toggle & Player Opener */}
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              data-tv-focusable="true"
+              onClick={handleToggleQuranPlay}
+              className={`min-h-[40px] min-w-[40px] tv:min-h-[42px] px-2.5 rounded-xl border-2 flex items-center justify-center transition-colors cursor-pointer ${
+                quranIsPlaying
+                  ? 'border-[#FFF1B8] bg-[#D4AF37]/30 text-[#FFF4CC] shadow-[0_0_18px_rgba(248,228,160,0.4)]'
+                  : 'border-[#F3D478] bg-[#07261F]/85 text-[#F3D478] hover:border-[#FFF1B8] shadow-[0_0_12px_rgba(243,212,120,0.2)]'
+              }`}
+              aria-label={quranIsPlaying ? t.quranQuickPause : t.quranQuickPlay}
+              title={quranIsPlaying ? t.quranQuickPause : t.quranQuickPlay}
+            >
+              {quranIsPlaying ? (
+                <Pause className="w-4 h-4 tv:w-5 tv:h-5" />
+              ) : (
+                <Play className="w-4 h-4 tv:w-5 tv:h-5" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              data-tv-focusable="true"
+              onClick={() => setQuranModalOpen(true)}
+              className={`min-h-[40px] min-w-[40px] tv:min-h-[42px] px-3 rounded-xl border-2 flex items-center justify-center gap-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
+                quranIsPlaying
+                  ? 'border-[#FFF1B8] bg-[#0B392F]/90 text-[#FFF4CC] shadow-[0_0_16px_rgba(248,228,160,0.35)]'
+                  : 'border-[#F3D478] bg-[#07261F]/85 text-[#F3D478] hover:border-[#FFF1B8] shadow-[0_0_12px_rgba(243,212,120,0.2)]'
+              }`}
+              aria-label={t.quranBtn}
+              title={t.quranBtn}
+            >
+              <BookOpen className="w-4 h-4 tv:w-5 tv:h-5 shrink-0" />
+              <span className="hidden sm:inline whitespace-nowrap">
+                {quranIsPlaying && !audioMeta.quran
+                  ? (() => {
+                      const s = QURAN_SURAHS.find((item) => item.number === settings.quranSurahNumber);
+                      if (!s) return t.quranBtn;
+                      return resolvedLang === 'ar' ? `سورة ${s.nameAr}` : s.nameEn;
+                    })()
+                  : t.quranBtn}
+              </span>
+            </button>
+          </div>
+
           <button
             type="button"
             data-tv-focusable="true"
             onClick={() => handleUpdateSettings({ enableSound: !settings.enableSound })}
-            className="min-h-[40px] min-w-[40px] tv:min-h-[42px] px-3 rounded-xl border border-[#D4AF37]/30 bg-[#07261F]/80 text-[#F3D478] hover:border-[#F3D478] flex items-center justify-center gap-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer"
-            aria-label={settings.enableSound ? 'كتم صوت الأذان' : 'تفعيل صوت الأذان'}
-            title={settings.enableSound ? 'كتم صوت الأذان' : 'تفعيل صوت الأذان'}
+            className="min-h-[40px] min-w-[40px] tv:min-h-[42px] px-3 rounded-xl border-2 border-[#F3D478] bg-[#07261F]/85 text-[#F3D478] hover:border-[#FFF1B8] flex items-center justify-center gap-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer shadow-[0_0_12px_rgba(243,212,120,0.2)]"
+            aria-label={settings.enableSound ? t.muteLabel : t.unmuteLabel}
+            title={settings.enableSound ? t.muteLabel : t.unmuteLabel}
           >
             {settings.enableSound ? (
               <Volume2 className="w-4 h-4 tv:w-5 tv:h-5" />
@@ -413,7 +800,7 @@ export default function App() {
               <VolumeX className="w-4 h-4 tv:w-5 tv:h-5 text-[#8CA8A0]" />
             )}
             <span className="hidden md:inline whitespace-nowrap">
-              {settings.enableSound ? 'الصوت مفعّل' : 'مكتوم'}
+              {settings.enableSound ? t.soundOn : t.soundMuted}
             </span>
           </button>
 
@@ -421,9 +808,9 @@ export default function App() {
             type="button"
             data-tv-focusable="true"
             onClick={handleToggleFullscreen}
-            className="min-h-[40px] min-w-[40px] tv:min-h-[42px] px-3 rounded-xl border border-[#D4AF37]/30 bg-[#07261F]/80 text-[#F3D478] hover:border-[#F3D478] flex items-center justify-center gap-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer"
-            aria-label={isFullscreen ? 'إنهاء ملء الشاشة' : 'وضع شاشة التوقف الكاملة'}
-            title={isFullscreen ? 'إنهاء ملء الشاشة' : 'وضع شاشة التوقف الكاملة'}
+            className="min-h-[40px] min-w-[40px] tv:min-h-[42px] px-3 rounded-xl border-2 border-[#F3D478] bg-[#07261F]/85 text-[#F3D478] hover:border-[#FFF1B8] flex items-center justify-center gap-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer shadow-[0_0_12px_rgba(243,212,120,0.2)]"
+            aria-label={isFullscreen ? t.exitFullscreen : t.fullscreen}
+            title={isFullscreen ? t.exitFullscreen : t.fullscreen}
           >
             {isFullscreen ? (
               <Minimize2 className="w-4 h-4 tv:w-5 tv:h-5" />
@@ -431,20 +818,19 @@ export default function App() {
               <Maximize2 className="w-4 h-4 tv:w-5 tv:h-5" />
             )}
             <span className="hidden sm:inline whitespace-nowrap">
-              {isFullscreen ? 'تصغير' : 'شاشة توقف'}
+              {isFullscreen ? t.exitFullscreen : t.fullscreen}
             </span>
           </button>
         </div>
       </header>
 
-      {/* MAIN SHELL: Landscape TV Sidebar + Content Canvas */}
+      {/* MAIN SHELL */}
       <div className="relative z-10 flex-1 min-h-0 w-full max-w-[1720px] mx-auto px-3 sm:px-5 tv:px-6 pt-1 pb-20 tv:pb-3 flex flex-col tv:flex-row gap-3 tv:gap-4">
-        {/* Right-Side Vertical Navigation Rail (Android TV & Desktop) */}
         <aside
-          aria-label="القائمة الرئيسية"
+          aria-label="Main Navigation"
           className="hidden tv:flex flex-col justify-center gap-2 w-40 lg:w-48 xl:w-52 shrink-0"
         >
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
             return (
@@ -453,10 +839,10 @@ export default function App() {
                 type="button"
                 data-tv-focusable="true"
                 onClick={() => setActiveTab(item.id)}
-                className={`min-h-[44px] lg:min-h-[50px] w-full px-3.5 py-2.5 rounded-2xl flex items-center gap-2.5 text-sm lg:text-base font-bold transition-all cursor-pointer whitespace-nowrap ${
+                className={`min-h-[44px] lg:min-h-[50px] w-full px-3.5 py-2.5 rounded-2xl border-2 flex items-center gap-2.5 text-sm lg:text-base font-bold transition-all cursor-pointer whitespace-nowrap ${
                   active
-                    ? 'bg-gradient-to-l from-[#F5D67B] to-[#D4A543] text-[#051E19] shadow-[0_0_24px_rgba(243,212,120,0.35)]'
-                    : 'border border-[#D4AF37]/25 bg-[#07261F]/85 text-[#D8E2DE] hover:border-[#D4AF37]/60 hover:bg-[#0A3128]'
+                    ? 'border-[#FFF1B8] bg-gradient-to-l from-[#F5D67B] to-[#D4A543] text-[#051E19] shadow-[0_0_24px_rgba(243,212,120,0.4)]'
+                    : 'border-[#F3D478]/85 bg-[#07261F]/85 text-[#F6F2E7] hover:border-[#FFF1B8] hover:bg-[#0A3128] shadow-[0_0_12px_rgba(243,212,120,0.16)]'
                 }`}
               >
                 <Icon className={`w-4 h-4 lg:w-5 lg:h-5 shrink-0 ${active ? 'text-[#051E19]' : 'text-[#D4AF37]'}`} />
@@ -466,11 +852,11 @@ export default function App() {
           })}
         </aside>
 
-        {/* Primary Viewport Canvas */}
         <main className="flex-1 min-w-0 min-h-0 flex flex-col justify-center">
           {activeTab === 'home' && (
             <ScreensaverHome
               now={now}
+              lang={resolvedLang}
               settings={settings}
               schedule={schedule}
               onOpenCityModal={() => setCityModalOpen(true)}
@@ -480,6 +866,7 @@ export default function App() {
 
           {activeTab === 'qibla' && (
             <QiblaView
+              lang={resolvedLang}
               city={settings.city}
               qiblaBearing={schedule.qiblaBearing}
               distanceToKaabaKm={schedule.distanceToKaabaKm}
@@ -489,6 +876,7 @@ export default function App() {
 
           {activeTab === 'notifications' && (
             <NotificationsView
+              lang={resolvedLang}
               settings={settings}
               audioMeta={audioMeta}
               isPreviewPlaying={previewPlayingSlot}
@@ -504,6 +892,7 @@ export default function App() {
 
           {activeTab === 'settings' && (
             <SettingsView
+              lang={resolvedLang}
               settings={settings}
               isFullscreen={isFullscreen}
               wakeLockSupported={wakeLockSupported}
@@ -514,16 +903,16 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'about' && <AboutView />}
+          {activeTab === 'about' && <AboutView lang={resolvedLang} />}
         </main>
       </div>
 
-      {/* ANDROID MOBILE BOTTOM TAB BAR (Thumb Zone, Compact <= 64px) */}
+      {/* MOBILE BOTTOM TAB BAR */}
       <nav
-        aria-label="التنقل السريع"
-        className="tv:hidden fixed bottom-0 left-0 right-0 z-30 h-16 bg-[#051D18]/95 backdrop-blur-md border-t border-[#D4AF37]/30 grid grid-cols-5 items-center px-1"
+        aria-label="Quick Navigation"
+        className="tv:hidden fixed bottom-0 left-0 right-0 z-30 h-16 bg-[#051D18]/95 backdrop-blur-md border-t-2 border-[#F3D478] grid grid-cols-5 items-center gap-1 px-1.5"
       >
-        {NAV_ITEMS.map((item) => {
+        {navItems.map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.id;
           return (
@@ -532,8 +921,10 @@ export default function App() {
               type="button"
               data-tv-focusable="true"
               onClick={() => setActiveTab(item.id)}
-              className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl transition-colors cursor-pointer ${
-                active ? 'text-[#F8E4A0]' : 'text-[#9CB5AE]'
+              className={`min-h-[46px] flex flex-col items-center justify-center gap-0.5 rounded-xl border-2 transition-colors cursor-pointer ${
+                active
+                  ? 'border-[#FFF1B8] bg-[#D4AF37]/20 text-[#F8E4A0] shadow-[0_0_10px_rgba(243,212,120,0.28)]'
+                  : 'border-[#F3D478]/55 bg-[#07261F]/70 text-[#B7C9C3]'
               }`}
             >
               <Icon className={`w-5 h-5 ${active ? 'text-[#F3D478]' : ''}`} />
@@ -546,16 +937,36 @@ export default function App() {
       {/* Modals & Overlays */}
       <CityModal
         isOpen={cityModalOpen}
+        lang={resolvedLang}
         currentCity={settings.city}
         onSelectCity={handleSelectCity}
         onClose={() => setCityModalOpen(false)}
       />
 
+      <QuranModal
+        isOpen={quranModalOpen}
+        lang={resolvedLang}
+        settings={settings}
+        isPlaying={quranIsPlaying}
+        isLoading={quranIsLoading}
+        errorMsg={quranErrorMsg}
+        localQuranMeta={audioMeta.quran}
+        onUpdateSettings={handleUpdateSettings}
+        onTogglePlay={handleToggleQuranPlay}
+        onPrevSurah={handlePrevSurah}
+        onNextSurah={handleNextSurah}
+        onSelectSurah={handleSelectSurah}
+        onUploadLocalQuran={handleUploadLocalQuran}
+        onDeleteLocalQuran={handleDeleteLocalQuran}
+        onClose={() => setQuranModalOpen(false)}
+      />
+
       <AdhanOverlay
         isOpen={adhanOverlayState.isOpen}
+        lang={resolvedLang}
         prayerKey={adhanOverlayState.prayerKey}
-        prayerNameAr={adhanOverlayState.prayerNameAr}
-        cityNameAr={settings.city.nameAr}
+        prayerName={adhanOverlayState.prayerName}
+        cityName={cityLabel.name}
         audioSource={adhanOverlayState.audioSource}
         showDua={settings.showAdhanDuaOverlay}
         onStop={handleStopAdhan}

@@ -8,16 +8,18 @@ import {
   Upload,
   Volume2,
 } from 'lucide-react';
+import { TRANSLATIONS } from '../i18n/translations';
 import {
   AppSettings,
   AudioSlot,
   PrayerKey,
+  ResolvedLanguage,
   StoredAudioMeta,
 } from '../types';
 import { formatFileSize } from '../utils/audioStorage';
-import { PRAYER_NAMES_AR } from '../utils/prayerService';
 
 interface NotificationsViewProps {
+  lang: ResolvedLanguage;
   settings: AppSettings;
   audioMeta: Partial<Record<AudioSlot, StoredAudioMeta>>;
   isPreviewPlaying: AudioSlot | null;
@@ -31,6 +33,7 @@ interface NotificationsViewProps {
 const PRAYER_LIST: PrayerKey[] = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
 
 export const NotificationsView: React.FC<NotificationsViewProps> = ({
+  lang,
   settings,
   audioMeta,
   isPreviewPlaying,
@@ -49,22 +52,21 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
       : 'unsupported'
   );
 
+  const pack = TRANSLATIONS[lang];
+  const t = pack.notifications;
+
   const handleFileChange = async (slot: AudioSlot, e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith('audio/')) {
-      setUploadStatus('يرجى اختيار ملف صوتي صالح (MP3, WAV, OGG, M4A).');
+      setUploadStatus(t.invalidAudio);
       return;
     }
     try {
       await onUploadAudio(slot, file);
-      setUploadStatus(
-        slot === 'fajr'
-          ? `تم حفظ أذان الفجر "${file.name}" بنجاح داخل الجهاز.`
-          : `تم حفظ الأذان الموحد "${file.name}" بنجاح داخل الجهاز.`
-      );
+      setUploadStatus(slot === 'fajr' ? t.savedFajr(file.name) : t.savedRegular(file.name));
     } catch {
-      setUploadStatus('حدث خطأ أثناء حفظ الملف الصوتي.');
+      setUploadStatus(t.saveError);
     } finally {
       e.target.value = '';
     }
@@ -101,7 +103,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
     const playing = isPreviewPlaying === slot;
 
     return (
-      <div className="rounded-2xl border border-[#D4AF37]/25 bg-[#051E19]/80 p-4 sm:p-5 flex flex-col justify-between gap-4">
+      <div className="rounded-2xl border-2 border-[#F3D478]/85 bg-[#051E19]/80 p-4 sm:p-5 flex flex-col justify-between gap-4">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="font-bold text-base sm:text-lg text-[#F8E4A0] flex items-center gap-2">
@@ -112,20 +114,18 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
           </div>
         </div>
 
-        <div className="rounded-xl border border-[#D4AF37]/15 bg-[#092E26] px-3.5 py-3 text-xs sm:text-sm">
+        <div className="rounded-xl border-2 border-[#F3D478]/45 bg-[#092E26] px-3.5 py-3 text-xs sm:text-sm">
           {meta ? (
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <div className="font-semibold text-[#F6F2E7] truncate">{meta.name}</div>
                 <div className="text-xs text-[#A8C0B8] tabular-nums mt-0.5">
-                  {formatFileSize(meta.size)} · محفوظ محلياً على الجهاز
+                  {formatFileSize(meta.size)} · {t.savedLocally}
                 </div>
               </div>
             </div>
           ) : (
-            <div className="text-[#B7C9C3]">
-              لم يتم اختيار ملف من الجهاز بعد (سيتم استخدام نغمة الأذان المدمجة).
-            </div>
+            <div className="text-[#B7C9C3]">{t.noFileSelected}</div>
           )}
         </div>
 
@@ -142,20 +142,20 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
             type="button"
             data-tv-focusable="true"
             onClick={() => inputRef.current?.click()}
-            className="min-h-[44px] px-4 py-2 rounded-xl bg-gradient-to-l from-[#F3D478] to-[#C89B3C] text-[#051E19] font-bold text-xs sm:text-sm flex items-center gap-2 hover:brightness-105 transition-all cursor-pointer"
+            className="min-h-[44px] px-4 py-2 rounded-xl border-2 border-[#FFF1B8] bg-gradient-to-l from-[#F3D478] to-[#C89B3C] text-[#051E19] font-bold text-xs sm:text-sm flex items-center gap-2 hover:brightness-105 transition-all cursor-pointer"
           >
             <Upload className="w-4 h-4" />
-            <span>{meta ? 'تغيير ملف الأذان' : 'إضافة أذان من الجهاز'}</span>
+            <span>{meta ? t.changeFile : t.addFromDevice}</span>
           </button>
 
           <button
             type="button"
             data-tv-focusable="true"
             onClick={() => onTogglePreviewAudio(slot)}
-            className="min-h-[44px] px-4 py-2 rounded-xl border border-[#D4AF37]/35 bg-[#0A352C] text-[#F6F2E7] text-xs sm:text-sm font-medium flex items-center gap-2 hover:border-[#F3D478] transition-colors cursor-pointer"
+            className="min-h-[44px] px-4 py-2 rounded-xl border-2 border-[#F3D478] bg-[#0A352C] text-[#F6F2E7] text-xs sm:text-sm font-medium flex items-center gap-2 hover:border-[#FFF1B8] transition-colors cursor-pointer"
           >
             {playing ? <Square className="w-4 h-4 text-[#F3D478]" /> : <Play className="w-4 h-4 text-[#F3D478]" />}
-            <span>{playing ? 'إيقاف المعاينة' : 'استماع'}</span>
+            <span>{playing ? t.stopPreview : t.listen}</span>
           </button>
 
           {meta && (
@@ -163,11 +163,11 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
               type="button"
               data-tv-focusable="true"
               onClick={() => onDeleteAudio(slot)}
-              className="min-h-[44px] min-w-[44px] px-3 py-2 rounded-xl border border-red-400/30 bg-red-950/35 text-red-200 text-xs sm:text-sm flex items-center justify-center gap-1.5 hover:border-red-400 transition-colors cursor-pointer"
-              aria-label={`حذف ${title}`}
+              className="min-h-[44px] min-w-[44px] px-3 py-2 rounded-xl border-2 border-[#F3D478] bg-red-950/45 text-red-200 text-xs sm:text-sm flex items-center justify-center gap-1.5 hover:border-[#FFF1B8] transition-colors cursor-pointer"
+              aria-label={t.deleteBtn}
             >
               <Trash2 className="w-4 h-4" />
-              <span>حذف</span>
+              <span>{t.deleteBtn}</span>
             </button>
           )}
         </div>
@@ -177,58 +177,44 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
 
   return (
     <div className="w-full max-w-5xl mx-auto space-y-5">
-      {/* Custom Device Adhan Upload Section */}
-      <div className="rounded-3xl border border-[#D4AF37]/30 bg-[#072720]/85 backdrop-blur-md p-5 sm:p-7 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#D4AF37]/15 pb-4">
+      <div className="rounded-3xl border-2 border-[#F3D478] bg-[#072720]/85 backdrop-blur-md p-5 sm:p-7 space-y-5 shadow-[0_0_20px_rgba(243,212,120,0.18)]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#D4AF37]/25 pb-4">
           <div>
             <h2 className="text-xl sm:text-2xl font-bold text-[#F8E4A0] flex items-center gap-2.5">
               <Volume2 className="w-6 h-6 text-[#D4AF37]" />
-              <span>صوت الأذان المخصص والتنبيهات</span>
+              <span>{t.title}</span>
             </h2>
-            <p className="text-xs sm:text-sm text-[#B7C9C3] mt-1">
-              اختر ملف الأذان المفضل لديك من ذاكرة الهاتف أو التلفاز ليُحفظ ويعمل تلقائياً عند دخول وقت الصلاة
-            </p>
+            <p className="text-xs sm:text-sm text-[#B7C9C3] mt-1">{t.subtitle}</p>
           </div>
 
           <button
             type="button"
             data-tv-focusable="true"
             onClick={onTriggerTestAdhan}
-            className="min-h-[46px] px-5 py-2.5 rounded-xl border border-[#F3D478]/55 bg-[#D4AF37]/15 text-[#F8E4A0] text-sm font-bold flex items-center gap-2 hover:bg-[#D4AF37]/25 transition-colors cursor-pointer self-start sm:self-auto"
+            className="min-h-[46px] px-5 py-2.5 rounded-xl border-2 border-[#F3D478] bg-[#D4AF37]/15 text-[#F8E4A0] text-sm font-bold flex items-center gap-2 hover:bg-[#D4AF37]/25 hover:border-[#FFF1B8] transition-colors cursor-pointer self-start sm:self-auto"
           >
             <Play className="w-4 h-4" />
-            <span>تجربة شاشة الأذان الآن</span>
+            <span>{t.testAdhan}</span>
           </button>
         </div>
 
         {uploadStatus && (
-          <div className="rounded-xl border border-[#F3D478]/35 bg-[#0D3E33] px-4 py-2.5 text-sm text-[#F8E4A0]">
+          <div className="rounded-xl border-2 border-[#F3D478]/75 bg-[#0D3E33] px-4 py-2.5 text-sm text-[#F8E4A0]">
             {uploadStatus}
           </div>
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {renderAudioSlotCard(
-            'regular',
-            'الأذان العام (الظهر، العصر، المغرب، العشاء)',
-            'يُشغّل عند دخول أوقات الصلوات الأربع (أو الفجر إذا لم يُحدد ملف خاص للفجر)',
-            regularInputRef
-          )}
-          {renderAudioSlotCard(
-            'fajr',
-            'أذان الفجر (اختياري)',
-            'ملف مستقل لأذان الفجر مثل (الصلاة خير من النوم)',
-            fajrInputRef
-          )}
+          {renderAudioSlotCard('regular', t.regularTitle, t.regularSubtitle, regularInputRef)}
+          {renderAudioSlotCard('fajr', t.fajrTitle, t.fajrSubtitle, fajrInputRef)}
         </div>
 
-        {/* Volume & Sound Controls */}
-        <div className="rounded-2xl border border-[#D4AF37]/20 bg-[#051E19]/75 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="rounded-2xl border-2 border-[#F3D478]/85 bg-[#051E19]/75 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3 flex-1">
             <Volume2 className="w-5 h-5 text-[#F3D478] shrink-0" />
             <div className="flex-1 max-w-sm">
               <div className="flex items-center justify-between text-xs sm:text-sm text-[#F6F2E7] mb-1">
-                <span>مستوى صوت الأذان</span>
+                <span>{t.volumeLabel}</span>
                 <span className="tabular-nums text-[#F3D478]">
                   {Math.round(settings.adhanVolume * 100)}%
                 </span>
@@ -241,7 +227,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                 value={settings.adhanVolume}
                 onChange={(e) => onUpdateSettings({ adhanVolume: Number(e.target.value) })}
                 className="w-full accent-[#D4AF37] cursor-pointer"
-                aria-label="مستوى صوت الأذان"
+                aria-label={t.volumeLabel}
               />
             </div>
           </div>
@@ -251,13 +237,13 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
               type="button"
               data-tv-focusable="true"
               onClick={() => onUpdateSettings({ enableSound: !settings.enableSound })}
-              className={`min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-colors cursor-pointer ${
+              className={`min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border-2 transition-colors cursor-pointer ${
                 settings.enableSound
-                  ? 'border-[#F3D478] bg-[#D4AF37]/20 text-[#F8E4A0]'
-                  : 'border-[#D4AF37]/25 bg-[#092C24] text-[#A8C0B8]'
+                  ? 'border-[#FFF1B8] bg-[#D4AF37]/20 text-[#F8E4A0]'
+                  : 'border-[#F3D478]/75 bg-[#092C24] text-[#A8C0B8] hover:border-[#FFF1B8]'
               }`}
             >
-              {settings.enableSound ? 'تشغيل الصوت: مفعّل' : 'تشغيل الصوت: مكتوم'}
+              {settings.enableSound ? t.soundEnabled : t.soundDisabled}
             </button>
 
             <button
@@ -266,24 +252,23 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
               onClick={() =>
                 onUpdateSettings({ showAdhanDuaOverlay: !settings.showAdhanDuaOverlay })
               }
-              className={`min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-colors cursor-pointer ${
+              className={`min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border-2 transition-colors cursor-pointer ${
                 settings.showAdhanDuaOverlay
-                  ? 'border-[#F3D478] bg-[#D4AF37]/20 text-[#F8E4A0]'
-                  : 'border-[#D4AF37]/25 bg-[#092C24] text-[#A8C0B8]'
+                  ? 'border-[#FFF1B8] bg-[#D4AF37]/20 text-[#F8E4A0]'
+                  : 'border-[#F3D478]/75 bg-[#092C24] text-[#A8C0B8] hover:border-[#FFF1B8]'
               }`}
             >
-              {settings.showAdhanDuaOverlay ? 'إظهار دعاء الأذان: نعم' : 'إظهار دعاء الأذان: لا'}
+              {settings.showAdhanDuaOverlay ? t.showDuaYes : t.showDuaNo}
             </button>
           </div>
         </div>
       </div>
 
-      {/* Per-Prayer Alerts & Browser Notifications */}
-      <div className="rounded-3xl border border-[#D4AF37]/30 bg-[#072720]/85 backdrop-blur-md p-5 sm:p-7 space-y-4">
+      <div className="rounded-3xl border-2 border-[#F3D478] bg-[#072720]/85 backdrop-blur-md p-5 sm:p-7 space-y-4 shadow-[0_0_20px_rgba(243,212,120,0.18)]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#D4AF37]/15 pb-4">
           <div className="flex items-center gap-2.5">
             <Bell className="w-5 h-5 text-[#D4AF37]" />
-            <h3 className="text-lg font-bold text-[#F6F2E7]">تفعيل التنبيه لكل وقت</h3>
+            <h3 className="text-lg font-bold text-[#F6F2E7]">{t.alertsHeading}</h3>
           </div>
 
           {notifPermission !== 'unsupported' && (
@@ -291,11 +276,9 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
               type="button"
               data-tv-focusable="true"
               onClick={handleRequestNotifications}
-              className="min-h-[44px] px-4 py-2 rounded-xl border border-[#D4AF37]/35 bg-[#0A342B] text-xs sm:text-sm text-[#F3D478] hover:border-[#F3D478] transition-colors cursor-pointer"
+              className="min-h-[44px] px-4 py-2 rounded-xl border-2 border-[#F3D478] bg-[#0A342B] text-xs sm:text-sm text-[#F3D478] hover:border-[#FFF1B8] transition-colors cursor-pointer"
             >
-              {notifPermission === 'granted'
-                ? 'إشعارات النظام مفعّلة'
-                : 'تفعيل إشعارات المتصفح / الهاتف'}
+              {notifPermission === 'granted' ? t.notifGranted : t.enableBrowserNotif}
             </button>
           )}
         </div>
@@ -309,14 +292,14 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                 type="button"
                 data-tv-focusable="true"
                 onClick={() => togglePrayerAlert(key)}
-                className={`min-h-[56px] rounded-2xl border p-3 flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${
+                className={`min-h-[56px] rounded-2xl border-2 p-3 flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${
                   active
-                    ? 'border-[#F3D478] bg-gradient-to-b from-[#D4AF37]/25 to-[#0A352C] text-[#F8E4A0]'
-                    : 'border-[#D4AF37]/20 bg-[#051E19]/70 text-[#8CA8A0]'
+                    ? 'border-[#FFF1B8] bg-gradient-to-b from-[#D4AF37]/25 to-[#0A352C] text-[#F8E4A0] shadow-[0_0_12px_rgba(243,212,120,0.28)]'
+                    : 'border-[#F3D478]/75 bg-[#051E19]/70 text-[#8CA8A0] hover:border-[#FFF1B8]'
                 }`}
               >
-                <span className="font-bold text-sm">{PRAYER_NAMES_AR[key]}</span>
-                <span className="text-xs">{active ? 'مفعّل' : 'متوقف'}</span>
+                <span className="font-bold text-sm">{pack.prayers[key]}</span>
+                <span className="text-xs">{active ? t.alertOn : t.alertOff}</span>
               </button>
             );
           })}

@@ -16,10 +16,17 @@ export type MadhabId = 'shafi' | 'hanafi';
 
 export type NavTabId = 'home' | 'qibla' | 'notifications' | 'settings' | 'about';
 
+export type AppLanguage = 'auto' | 'ar' | 'en' | 'fr';
+export type ResolvedLanguage = 'ar' | 'en' | 'fr';
+
 export interface CityOption {
   id: string;
   nameAr: string;
+  nameEn?: string;
+  nameFr?: string;
   countryAr: string;
+  countryEn?: string;
+  countryFr?: string;
   latitude: number;
   longitude: number;
   defaultMethod: CalculationMethodId;
@@ -60,6 +67,8 @@ export interface PrayerAlertSettings {
 
 export interface AppSettings {
   city: CityOption;
+  citySelectionMode: 'auto' | 'manual';
+  language: AppLanguage;
   calculationMethod: CalculationMethodId;
   madhab: MadhabId;
   use24Hour: boolean;
@@ -73,9 +82,13 @@ export interface AppSettings {
   adhanVolume: number;
   keepScreenAwake: boolean;
   oledShift: boolean;
+  quranAutoPlayOnScreensaver: boolean;
+  quranReciterId: string;
+  quranSurahNumber: number;
+  quranVolume: number;
 }
 
-export type AudioSlot = 'regular' | 'fajr';
+export type AudioSlot = 'regular' | 'fajr' | 'quran';
 
 export interface StoredAudioMeta {
   slot: AudioSlot;

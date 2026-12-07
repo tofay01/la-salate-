@@ -1,6 +1,6 @@
 {
   "appId": "com.prayertimes.screensaver",
-  "appName": "مواقيت الصلاة",
+  "appName": "صــلاة المــسلم",
   "webDir": "dist",
   "android": {
     "allowMixedContent": false,

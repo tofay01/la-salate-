@@ -1,0 +1,936 @@
+import { AppLanguage, CalculationMethodId, CityOption, PrayerKey, ResolvedLanguage } from '../types';
+
+export function resolveSystemLanguage(pref: AppLanguage): ResolvedLanguage {
+  if (pref !== 'auto') return pref;
+  if (typeof navigator === 'undefined') return 'ar';
+  const candidates = [navigator.language, ...(navigator.languages || [])].filter(Boolean);
+  for (const raw of candidates) {
+    const lower = raw.toLowerCase();
+    if (lower.startsWith('ar')) return 'ar';
+    if (lower.startsWith('fr')) return 'fr';
+    if (lower.startsWith('en')) return 'en';
+  }
+  return 'en';
+}
+
+const CITY_LOCALE_MAP: Record<string, { en: [string, string]; fr: [string, string] }> = {
+  riyadh: { en: ['Riyadh', 'Saudi Arabia'], fr: ['Riyad', 'Arabie Saoudite'] },
+  makkah: { en: ['Makkah', 'Saudi Arabia'], fr: ['La Mecque', 'Arabie Saoudite'] },
+  madinah: { en: ['Madinah', 'Saudi Arabia'], fr: ['Médine', 'Arabie Saoudite'] },
+  jeddah: { en: ['Jeddah', 'Saudi Arabia'], fr: ['Djeddah', 'Arabie Saoudite'] },
+  dammam: { en: ['Dammam', 'Saudi Arabia'], fr: ['Dammam', 'Arabie Saoudite'] },
+  cairo: { en: ['Cairo', 'Egypt'], fr: ['Le Caire', 'Égypte'] },
+  alexandria: { en: ['Alexandria', 'Egypt'], fr: ['Alexandrie', 'Égypte'] },
+  dubai: { en: ['Dubai', 'UAE'], fr: ['Dubaï', 'Émirats Arabes Unis'] },
+  abudhabi: { en: ['Abu Dhabi', 'UAE'], fr: ['Abou Dabi', 'Émirats Arabes Unis'] },
+  doha: { en: ['Doha', 'Qatar'], fr: ['Doha', 'Qatar'] },
+  kuwait: { en: ['Kuwait City', 'Kuwait'], fr: ['Koweït', 'Koweït'] },
+  manama: { en: ['Manama', 'Bahrain'], fr: ['Manama', 'Bahreïn'] },
+  muscat: { en: ['Muscat', 'Oman'], fr: ['Mascate', 'Oman'] },
+  amman: { en: ['Amman', 'Jordan'], fr: ['Amman', 'Jordanie'] },
+  jerusalem: { en: ['Jerusalem', 'Palestine'], fr: ['Jérusalem', 'Palestine'] },
+  damascus: { en: ['Damascus', 'Syria'], fr: ['Damas', 'Syrie'] },
+  beirut: { en: ['Beirut', 'Lebanon'], fr: ['Beyrouth', 'Liban'] },
+  baghdad: { en: ['Baghdad', 'Iraq'], fr: ['Bagdad', 'Irak'] },
+  sanaa: { en: ['Sanaa', 'Yemen'], fr: ['Sanaa', 'Yémen'] },
+  khartoum: { en: ['Khartoum', 'Sudan'], fr: ['Khartoum', 'Soudan'] },
+  tripoli: { en: ['Tripoli', 'Libya'], fr: ['Tripoli', 'Libye'] },
+  tunis: { en: ['Tunis', 'Tunisia'], fr: ['Tunis', 'Tunisie'] },
+  algiers: { en: ['Algiers', 'Algeria'], fr: ['Alger', 'Algérie'] },
+  rabat: { en: ['Rabat', 'Morocco'], fr: ['Rabat', 'Maroc'] },
+  casablanca: { en: ['Casablanca', 'Morocco'], fr: ['Casablanca', 'Maroc'] },
+  istanbul: { en: ['Istanbul', 'Turkey'], fr: ['Istanbul', 'Turquie'] },
+  kualalumpur: { en: ['Kuala Lumpur', 'Malaysia'], fr: ['Kuala Lumpur', 'Malaisie'] },
+  jakarta: { en: ['Jakarta', 'Indonesia'], fr: ['Jakarta', 'Indonésie'] },
+  london: { en: ['London', 'United Kingdom'], fr: ['Londres', 'Royaume-Uni'] },
+  paris: { en: ['Paris', 'France'], fr: ['Paris', 'France'] },
+  berlin: { en: ['Berlin', 'Germany'], fr: ['Berlin', 'Allemagne'] },
+  newyork: { en: ['New York', 'United States'], fr: ['New York', 'États-Unis'] },
+};
+
+export function getCityDisplayName(city: CityOption, lang: ResolvedLanguage): { name: string; country: string } {
+  if (city.id.startsWith('gps-') && city.isCustomGps) {
+    return {
+      name:
+        lang === 'ar'
+          ? 'موقعي الحالي (GPS)'
+          : lang === 'fr'
+          ? 'Ma position (GPS)'
+          : 'Current Location (GPS)',
+      country: city.countryAr,
+    };
+  }
+  if (city.id.startsWith('custom-')) {
+    return {
+      name:
+        city.nameAr !== 'موقع مخصص'
+          ? city.nameAr
+          : lang === 'ar'
+          ? 'موقع مخصص'
+          : lang === 'fr'
+          ? 'Lieu personnalisé'
+          : 'Custom Location',
+      country: city.countryAr,
+    };
+  }
+
+  if (lang === 'en' || lang === 'fr') {
+    const localized = CITY_LOCALE_MAP[city.id]?.[lang];
+    if (localized) {
+      return { name: localized[0], country: localized[1] };
+    }
+    const fallbackName = city.id.charAt(0).toUpperCase() + city.id.slice(1);
+    return { name: city.nameEn || fallbackName, country: city.countryEn || city.countryAr };
+  }
+  return { name: city.nameAr, country: city.countryAr };
+}
+
+export interface TranslationPack {
+  appTitle: string;
+  soundOn: string;
+  soundMuted: string;
+  muteLabel: string;
+  unmuteLabel: string;
+  fullscreen: string;
+  exitFullscreen: string;
+  quranBtn: string;
+  quranQuickPlay: string;
+  quranQuickPause: string;
+  nav: {
+    home: string;
+    qibla: string;
+    notifications: string;
+    settings: string;
+    about: string;
+  };
+  prayers: Record<PrayerKey, string>;
+  home: {
+    currentTime: string;
+    timeRemaining: string;
+    timeRemainingFor: (name: string, isSunrise: boolean) => string;
+    afterDuration: (dur: string) => string;
+    upcomingLabel: string;
+    sunriseTitle: string;
+    nextSunriseAfter: (dur: string) => string;
+    tabVerse: string;
+    tabHadith: string;
+    tabDua: string;
+    autoCycleHint: string;
+    prev: string;
+    next: string;
+    am: string;
+    pm: string;
+  };
+  cityModal: {
+    title: string;
+    detectGps: string;
+    detectingGps: string;
+    manualCoords: string;
+    cityNameOptional: string;
+    latPlaceholder: string;
+    lngPlaceholder: string;
+    applyCoords: string;
+    searchPlaceholder: string;
+    noResults: string;
+    gpsUnsupported: string;
+    gpsDenied: string;
+    gpsFailed: string;
+    invalidCoords: string;
+  };
+  adhanOverlay: {
+    sunriseNow: string;
+    adhanNow: (name: string) => string;
+    playingCustom: string;
+    playingChime: string;
+    muted: string;
+    duaTitle: string;
+    stopButton: string;
+  };
+  qibla: {
+    title: string;
+    subtitle: string;
+    north: string;
+    east: string;
+    south: string;
+    west: string;
+    aligned: string;
+    bearingLabel: string;
+    distanceLabel: string;
+    kmUnit: string;
+    sensorTitle: string;
+    enableSensor: string;
+    disableSensor: string;
+    manualRotateLabel: string;
+    resetNorth: string;
+    coordsLabel: string;
+    sensorDenied: string;
+    sensorUnavailable: string;
+    sensorError: string;
+  };
+  notifications: {
+    title: string;
+    subtitle: string;
+    testAdhan: string;
+    regularTitle: string;
+    regularSubtitle: string;
+    fajrTitle: string;
+    fajrSubtitle: string;
+    savedLocally: string;
+    noFileSelected: string;
+    changeFile: string;
+    addFromDevice: string;
+    listen: string;
+    stopPreview: string;
+    deleteBtn: string;
+    volumeLabel: string;
+    soundEnabled: string;
+    soundDisabled: string;
+    showDuaYes: string;
+    showDuaNo: string;
+    alertsHeading: string;
+    notifGranted: string;
+    enableBrowserNotif: string;
+    alertOn: string;
+    alertOff: string;
+    invalidAudio: string;
+    saveError: string;
+    savedFajr: (name: string) => string;
+    savedRegular: (name: string) => string;
+  };
+  settings: {
+    title: string;
+    subtitle: string;
+    cityBtn: (city: string) => string;
+    languageHeading: string;
+    languageAuto: string;
+    languageAr: string;
+    languageEn: string;
+    languageFr: string;
+    methodHeading: string;
+    madhabHeading: string;
+    shafiLabel: string;
+    hanafiLabel: string;
+    clockHeading: string;
+    format24: string;
+    format12: string;
+    secondsOn: string;
+    secondsOff: string;
+    hijriHeading: string;
+    hijriAuto: string;
+    hijriDays: (offset: number) => string;
+    screensaverHeading: string;
+    enterFullscreen: string;
+    exitFullscreen: string;
+    wakeLockOn: string;
+    wakeLockOff: string;
+    wakeLockActiveHint: string;
+    wakeLockPendingHint: string;
+    wakeLockUnsupportedHint: string;
+    oledOn: string;
+    oledOff: string;
+    oledHint: string;
+    quranAutoPlayOn: string;
+    quranAutoPlayOff: string;
+    quranAutoPlayHint: string;
+  };
+  quran: {
+    modalTitle: string;
+    playingLocalLabel: string;
+    nowReciting: string;
+    loadingAudio: string;
+    prevSurah: string;
+    pause: string;
+    play: string;
+    nextSurah: string;
+    autoPlayToggle: string;
+    onLabel: string;
+    offLabel: string;
+    volumeLabel: string;
+    localHint: string;
+    changeLocal: string;
+    uploadLocal: string;
+    removeLocal: string;
+    reciterLabel: string;
+    searchSurah: string;
+    localSaved: (name: string) => string;
+    playError: string;
+  };
+  about: {
+    title: string;
+    subtitle: string;
+    tvTitle: string;
+    tvDesc: string;
+    mobileTitle: string;
+    mobileDesc: string;
+    privacyTitle: string;
+    privacyDesc: string;
+    remoteTitle: string;
+    remoteArrows: string;
+    remoteArrowsDesc: string;
+    remoteOk: string;
+    remoteOkDesc: string;
+    remoteBack: string;
+    remoteBackDesc: string;
+    remoteFs: string;
+    remoteFsDesc: string;
+    developerLabel: string;
+    developerName: string;
+    dedicationText: string;
+  };
+  methods: Record<CalculationMethodId, { name: string; desc: string }>;
+  duaTranslated?: string;
+}
+
+const AR_PACK: TranslationPack = {
+  appTitle: 'صــلاة المــسلم',
+  soundOn: 'الصوت مفعّل',
+  soundMuted: 'مكتوم',
+  muteLabel: 'كتم صوت الأذان',
+  unmuteLabel: 'تفعيل صوت الأذان',
+  fullscreen: 'شاشة توقف',
+  exitFullscreen: 'تصغير',
+  quranBtn: 'القرآن الكريم',
+  quranQuickPlay: 'تشغيل القرآن',
+  quranQuickPause: 'إيقاف القرآن',
+  nav: {
+    home: 'الرئيسية',
+    qibla: 'القبلة',
+    notifications: 'التنبيهات',
+    settings: 'الإعدادات',
+    about: 'حول التطبيق',
+  },
+  prayers: {
+    fajr: 'الفجر',
+    sunrise: 'الشروق',
+    dhuhr: 'الظهر',
+    asr: 'العصر',
+    maghrib: 'المغرب',
+    isha: 'العشاء',
+  },
+  home: {
+    currentTime: 'الوقت الحالي',
+    timeRemaining: 'الزمن المتبقي',
+    timeRemainingFor: (name, isSunrise) =>
+      isSunrise ? 'الزمن المتبقي للشروق' : `الزمن المتبقي لصلاة ${name}`,
+    afterDuration: (dur) => `بعد ${dur}`,
+    upcomingLabel: 'الوقت القادم',
+    sunriseTitle: 'موعد الشروق',
+    nextSunriseAfter: (dur) => `الشروق القادم بعد ${dur}`,
+    tabVerse: 'آية اليوم',
+    tabHadith: 'حديث نبوي',
+    tabDua: 'دعاء الأذان',
+    autoCycleHint: 'تبديل تلقائي كل 5 دقائق',
+    prev: 'السابق',
+    next: 'التالي',
+    am: 'صباحاً',
+    pm: 'مساءً',
+  },
+  cityModal: {
+    title: 'تحديد المدينة والموقع',
+    detectGps: 'تحديد موقعي تلقائياً (GPS)',
+    detectingGps: 'جاري تحديد الموقع...',
+    manualCoords: 'إحداثيات يدوية',
+    cityNameOptional: 'اسم المدينة (اختياري)',
+    latPlaceholder: 'خط العرض (Latitude)',
+    lngPlaceholder: 'خط الطول (Longitude)',
+    applyCoords: 'اعتماد الإحداثيات',
+    searchPlaceholder: 'ابحث عن مدينة أو دولة...',
+    noResults: 'لم يتم العثور على مدينة مطابقة. يمكنك استخدام التحديد التلقائي GPS أو الإحداثيات اليدوية.',
+    gpsUnsupported: 'المتصفح أو الجهاز لا يدعم تحديد الموقع التلقائي.',
+    gpsDenied: 'تم رفض إذن الموقع. يمكنك تفعيله من إعدادات الجهاز أو اختيار المدينة يدوياً.',
+    gpsFailed: 'تعذر الحصول على الإحداثيات حالياً. يرجى المحاولة مجدداً أو اختيار المدينة.',
+    invalidCoords: 'يرجى إدخال خطوط عرض (-90 إلى 90) وطول (-180 إلى 180) صحيحة.',
+  },
+  adhanOverlay: {
+    sunriseNow: 'حان الآن موعد الشروق',
+    adhanNow: (name) => `حان الآن موعد أذان ${name}`,
+    playingCustom: 'جاري تشغيل ملف الأذان المضاف من جهازك',
+    playingChime: 'جاري تشغيل نغمة التنبيه الافتراضية',
+    muted: 'التنبيه الصوتي مكتوم',
+    duaTitle: 'دعاء بعد الأذان',
+    stopButton: 'إيقاف الأذان والعودة للشاشة',
+  },
+  qibla: {
+    title: 'اتجاه القبلة الشريفة',
+    subtitle: 'حساب فلكي دقيق من موقعك إلى الكعبة المشرفة',
+    north: 'شمال',
+    east: 'شرق',
+    south: 'جنوب',
+    west: 'غرب',
+    aligned: 'أنت الآن باتجاه القبلة تماماً',
+    bearingLabel: 'زاوية القبلة من الشمال',
+    distanceLabel: 'المسافة إلى الكعبة',
+    kmUnit: 'كم',
+    sensorTitle: 'بوصلة الهاتف (مستشعر الحركة)',
+    enableSensor: 'تفعيل بوصلة الجهاز',
+    disableSensor: 'إيقاف البوصلة الحية',
+    manualRotateLabel: 'محاكاة اتجاه الشمال يدوياً (لشاشات التلفاز):',
+    resetNorth: 'إعادة للشمال (0°)',
+    coordsLabel: 'إحداثيات الموقع الحالي:',
+    sensorDenied: 'لم يتم منح إذن البوصلة. يمكنك استخدام المؤشر الثابت بالنسبة للشمال.',
+    sensorUnavailable: 'هذا الجهاز لا يحتوي على حساس بوصلة مغناطيسي؛ استخدم زاوية الشمال الجغرافي.',
+    sensorError: 'تعذر تشغيل حساس البوصلة على هذا المتصفح.',
+  },
+  notifications: {
+    title: 'صوت الأذان المخصص والتنبيهات',
+    subtitle: 'اختر ملف الأذان المفضل لديك من ذاكرة الهاتف أو التلفاز ليُحفظ ويعمل تلقائياً عند دخول الوقت',
+    testAdhan: 'تجربة شاشة الأذان الآن',
+    regularTitle: 'الأذان العام (الظهر، العصر، المغرب، العشاء)',
+    regularSubtitle: 'يُشغّل عند دخول أوقات الصلوات الأربع (أو الفجر إذا لم يُحدد ملف خاص)',
+    fajrTitle: 'أذان الفجر (اختياري)',
+    fajrSubtitle: 'ملف مستقل لأذان الفجر',
+    savedLocally: 'محفوظ محلياً على الجهاز',
+    noFileSelected: 'لم يتم اختيار ملف من الجهاز بعد (سيتم استخدام نغمة الأذان المدمجة).',
+    changeFile: 'تغيير ملف الأذان',
+    addFromDevice: 'إضافة أذان من الجهاز',
+    listen: 'استماع',
+    stopPreview: 'إيقاف المعاينة',
+    deleteBtn: 'حذف',
+    volumeLabel: 'مستوى صوت الأذان',
+    soundEnabled: 'تشغيل الصوت: مفعّل',
+    soundDisabled: 'تشغيل الصوت: مكتوم',
+    showDuaYes: 'إظهار دعاء الأذان: نعم',
+    showDuaNo: 'إظهار دعاء الأذان: لا',
+    alertsHeading: 'تفعيل التنبيه لكل وقت',
+    notifGranted: 'إشعارات النظام مفعّلة',
+    enableBrowserNotif: 'تفعيل إشعارات المتصفح / الهاتف',
+    alertOn: 'مفعّل',
+    alertOff: 'متوقف',
+    invalidAudio: 'يرجى اختيار ملف صوتي صالح (MP3, WAV, OGG, M4A).',
+    saveError: 'حدث خطأ أثناء حفظ الملف الصوتي.',
+    savedFajr: (name) => `تم حفظ أذان الفجر "${name}" بنجاح داخل الجهاز.`,
+    savedRegular: (name) => `تم حفظ الأذان الموحد "${name}" بنجاح داخل الجهاز.`,
+  },
+  settings: {
+    title: 'إعدادات المواقيت وشاشة التوقف',
+    subtitle: 'ضبط اللغة، طريقة الحساب الفلكي، التنسيق الزمني، وخيارات العرض',
+    cityBtn: (city) => `المدينة: ${city}`,
+    languageHeading: 'لغة التطبيق (تتبع لغة النظام تلقائياً)',
+    languageAuto: 'تلقائي (حسب لغة النظام)',
+    languageAr: 'العربية',
+    languageEn: 'English',
+    languageFr: 'Français',
+    methodHeading: 'طريقة حساب مواقيت الصلاة',
+    madhabHeading: 'مذهب حساب صلاة العصر',
+    shafiLabel: 'الجمهور (الشافعي)',
+    hanafiLabel: 'المذهب الحنفي',
+    clockHeading: 'تنسيق الساعة',
+    format24: '24 ساعة',
+    format12: '12 ساعة (ص/م)',
+    secondsOn: 'إظهار الثواني: مفعّل',
+    secondsOff: 'إظهار الثواني: مخفي',
+    hijriHeading: 'تعديل التاريخ الهجري',
+    hijriAuto: 'تلقائي (0)',
+    hijriDays: (offset) => (offset > 0 ? `+${offset} يوم` : `${offset} يوم`),
+    screensaverHeading: 'خيارات شاشة التوقف و Android TV',
+    enterFullscreen: 'تشغيل ملء الشاشة (شاشة توقف)',
+    exitFullscreen: 'إنهاء وضع ملء الشاشة',
+    wakeLockOn: 'منع إغلاق الشاشة: مفعّل',
+    wakeLockOff: 'منع إغلاق الشاشة: متوقف',
+    wakeLockActiveHint: 'الشاشة ستبقى مضاءة كشاشة توقف',
+    wakeLockPendingHint: 'سيتم تفعيل القفل عند العودة للشاشة',
+    wakeLockUnsupportedHint: 'يعتمد على إعدادات المهلة في جهازك',
+    oledOn: 'حماية شاشات OLED: مفعّلة',
+    oledOff: 'حماية شاشات OLED: متوقفة',
+    oledHint: 'إزاحة بيكسلات لطيفة لمنع احتراق شاشات التلفاز',
+    quranAutoPlayOn: 'تلاوة القرآن مع شاشة التوقف: مفعّل',
+    quranAutoPlayOff: 'تلاوة القرآن مع شاشة التوقف: متوقف',
+    quranAutoPlayHint: 'يبدأ الاستماع للقرآن تلقائياً عند تفعيل شاشة التوقف',
+  },
+  quran: {
+    modalTitle: 'الاستماع إلى القرآن الكريم',
+    playingLocalLabel: 'تشغيل ملف التلاوة المحفوظ على الجهاز',
+    nowReciting: 'التلاوة المختارة',
+    loadingAudio: 'جاري تحميل التلاوة...',
+    prevSurah: 'السورة السابقة',
+    pause: 'إيقاف مؤقت',
+    play: 'استماع الآن',
+    nextSurah: 'السورة التالية',
+    autoPlayToggle: 'تشغيل تلقائي عند تفعيل شاشة التوقف',
+    onLabel: 'مفعّل',
+    offLabel: 'متوقف',
+    volumeLabel: 'مستوى صوت التلاوة',
+    localHint: 'يمكنك اختيارياً إضافة ملف قرآن MP3 من جهازك ليعمل بدون إنترنت',
+    changeLocal: 'تغيير الملف',
+    uploadLocal: 'ملف من الجهاز',
+    removeLocal: 'حذف الملف',
+    reciterLabel: 'اختر القارئ',
+    searchSurah: 'ابحث عن اسم السورة أو رقمها...',
+    localSaved: (name) => `تم حفظ ملف التلاوة "${name}" محلياً بنجاح.`,
+    playError: 'تعذر تشغيل الصوت حالياً. تأكد من الاتصال بالإنترنت أو اختر ملفاً من جهازك.',
+  },
+  about: {
+    title: 'صــلاة المــسلم — شاشة توقف إسلامية',
+    subtitle: 'تصميم إسلامي هادئ يجمع بين دقة الحسابات الفلكية والعمل المتواصل على هواتف Android وشاشات Android TV',
+    tvTitle: 'دعم Android TV وريموت التحكم',
+    tvDesc: 'تخطيط أفقي مخصص لدقة 1080p و 4K مع تنقل كامل عبر أسهم الريموت (D-Pad) وحماية شاشات OLED.',
+    mobileTitle: 'هواتف Android والعمل المحلي',
+    mobileDesc: 'تصميم متجاوب ببطاقات كبيرة وتحديد الموقع عبر GPS وبوصلة القبلة.',
+    privacyTitle: 'خصوصية ملفات الأذان',
+    privacyDesc: 'يتم حفظ ملفات الأذان المضافة من جهازك محلياً داخل الجهاز ولا يتم رفعها لأي خادم خارجي.',
+    remoteTitle: 'دليل أزرار الريموت ولوحة المفاتيح',
+    remoteArrows: 'الأسهم (↑ ↓ ← →):',
+    remoteArrowsDesc: 'التنقل بين البطاقات والقوائم',
+    remoteOk: 'موافق / Enter:',
+    remoteOkDesc: 'فتح التبويب أو تفعيل العنصر',
+    remoteBack: 'رجوع / Esc:',
+    remoteBackDesc: 'إغلاق النوافذ أو العودة للرئيسية',
+    remoteFs: 'الشاشة الكاملة:',
+    remoteFsDesc: 'تشغيل وضع شاشة التوقف بدون حواف',
+    developerLabel: 'المطور:',
+    developerName: 'Tataiat Abdellatif',
+    dedicationText: 'قمت ببناء هذا التطبيق اهداءا الى روح امي وأبي رحمهما الله صدقة جارية',
+  },
+  methods: {
+    UmmAlQura: { name: 'أم القرى (مكة المكرمة)', desc: 'المعتمد في المملكة العربية السعودية' },
+    MuslimWorldLeague: { name: 'رابطة العالم الإسلامي', desc: 'أوروبا وبلاد الشام والمغرب العربي' },
+    Egyptian: { name: 'الهيئة المصرية العامة للمساحة', desc: 'مصر والسودان وأفريقيا' },
+    Dubai: { name: 'الإمارات العربية المتحدة (دبي)', desc: 'دائرة الشؤون الإسلامية بدبي' },
+    Qatar: { name: 'قطر (التقويم القطري)', desc: 'وزارة الأوقاف القطرية' },
+    Kuwait: { name: 'الكويت', desc: 'وزارة الأوقاف الكويتية' },
+    Karachi: { name: 'جامعة العلوم الإسلامية بكراتشي', desc: 'باكستان والهند وأفغانستان' },
+    NorthAmerica: { name: 'الجمعية الإسلامية لأمريكا الشمالية (ISNA)', desc: 'الولايات المتحدة وكندا' },
+    Turkey: { name: 'رئاسة الشؤون الدينية التركية (ديانت)', desc: 'تركيا والبلقان' },
+    Singapore: { name: 'سنغافورة وجنوب شرق آسيا', desc: 'ماليزيا وإندونيسيا وسنغافورة' },
+  },
+};
+
+const EN_PACK: TranslationPack = {
+  appTitle: 'Salat Al-Muslim',
+  soundOn: 'Sound On',
+  soundMuted: 'Muted',
+  muteLabel: 'Mute Adhan sound',
+  unmuteLabel: 'Enable Adhan sound',
+  fullscreen: 'Screensaver',
+  exitFullscreen: 'Minimize',
+  quranBtn: 'Holy Quran',
+  quranQuickPlay: 'Play Quran',
+  quranQuickPause: 'Pause Quran',
+  nav: {
+    home: 'Home',
+    qibla: 'Qibla',
+    notifications: 'Alerts',
+    settings: 'Settings',
+    about: 'About',
+  },
+  prayers: {
+    fajr: 'Fajr',
+    sunrise: 'Sunrise',
+    dhuhr: 'Dhuhr',
+    asr: 'Asr',
+    maghrib: 'Maghrib',
+    isha: 'Isha',
+  },
+  home: {
+    currentTime: 'Current Time',
+    timeRemaining: 'Time Remaining',
+    timeRemainingFor: (name, isSunrise) =>
+      isSunrise ? 'Time Remaining for Sunrise' : `Time Remaining for ${name}`,
+    afterDuration: (dur) => `In ${dur}`,
+    upcomingLabel: 'Next',
+    sunriseTitle: 'Sunrise Time',
+    nextSunriseAfter: (dur) => `Next sunrise in ${dur}`,
+    tabVerse: 'Daily Verse',
+    tabHadith: 'Hadith',
+    tabDua: 'Adhan Dua',
+    autoCycleHint: 'Auto-switches every 5 min',
+    prev: 'Previous',
+    next: 'Next',
+    am: 'AM',
+    pm: 'PM',
+  },
+  cityModal: {
+    title: 'City & Location',
+    detectGps: 'Auto-Detect Location (GPS)',
+    detectingGps: 'Detecting location...',
+    manualCoords: 'Manual Coordinates',
+    cityNameOptional: 'City name (optional)',
+    latPlaceholder: 'Latitude',
+    lngPlaceholder: 'Longitude',
+    applyCoords: 'Apply Coordinates',
+    searchPlaceholder: 'Search city or country...',
+    noResults: 'No matching city found. Use GPS auto-detection or manual coordinates.',
+    gpsUnsupported: 'Geolocation is not supported on this browser/device.',
+    gpsDenied: 'Location permission denied. Enable it in settings or pick a city manually.',
+    gpsFailed: 'Unable to fetch GPS coordinates right now. Please try again.',
+    invalidCoords: 'Please enter valid latitude (-90 to 90) and longitude (-180 to 180).',
+  },
+  adhanOverlay: {
+    sunriseNow: 'Sunrise Time Now',
+    adhanNow: (name) => `Time for ${name} Adhan`,
+    playingCustom: 'Playing your custom device Adhan audio',
+    playingChime: 'Playing built-in Adhan chime',
+    muted: 'Audio alert is muted',
+    duaTitle: 'Dua After Adhan',
+    stopButton: 'Stop Adhan & Return',
+  },
+  qibla: {
+    title: 'Qibla Direction',
+    subtitle: 'Accurate astronomical bearing from your location to the Kaaba',
+    north: 'N',
+    east: 'E',
+    south: 'S',
+    west: 'W',
+    aligned: 'Aligned with the Qibla',
+    bearingLabel: 'Qibla Bearing from North',
+    distanceLabel: 'Distance to Kaaba',
+    kmUnit: 'km',
+    sensorTitle: 'Device Compass Sensor',
+    enableSensor: 'Enable Compass',
+    disableSensor: 'Stop Live Compass',
+    manualRotateLabel: 'Simulate North direction manually (for TV):',
+    resetNorth: 'Reset North (0°)',
+    coordsLabel: 'Current coordinates:',
+    sensorDenied: 'Compass permission denied.',
+    sensorUnavailable: 'No magnetic compass sensor on this device; use North bearing.',
+    sensorError: 'Unable to start compass sensor.',
+  },
+  notifications: {
+    title: 'Custom Adhan Audio & Alerts',
+    subtitle: 'Upload your own Adhan audio file from device storage to play automatically at prayer times',
+    testAdhan: 'Test Adhan Screen',
+    regularTitle: 'General Adhan (Dhuhr, Asr, Maghrib, Isha)',
+    regularSubtitle: 'Plays for daily prayers (and Fajr if no separate Fajr file is set)',
+    fajrTitle: 'Fajr Adhan (Optional)',
+    fajrSubtitle: 'Dedicated audio file for Fajr prayer',
+    savedLocally: 'Saved locally on device',
+    noFileSelected: 'No file selected yet (built-in chime will play).',
+    changeFile: 'Change Adhan File',
+    addFromDevice: 'Upload from Device',
+    listen: 'Preview',
+    stopPreview: 'Stop Preview',
+    deleteBtn: 'Remove',
+    volumeLabel: 'Adhan Volume',
+    soundEnabled: 'Sound: Enabled',
+    soundDisabled: 'Sound: Muted',
+    showDuaYes: 'Show Adhan Dua: Yes',
+    showDuaNo: 'Show Adhan Dua: No',
+    alertsHeading: 'Prayer Alerts',
+    notifGranted: 'System Notifications Enabled',
+    enableBrowserNotif: 'Enable System Notifications',
+    alertOn: 'Active',
+    alertOff: 'Off',
+    invalidAudio: 'Please select a valid audio file (MP3, WAV, OGG, M4A).',
+    saveError: 'Failed to save audio file locally.',
+    savedFajr: (name) => `Saved Fajr Adhan "${name}" on device.`,
+    savedRegular: (name) => `Saved General Adhan "${name}" on device.`,
+  },
+  settings: {
+    title: 'Prayer & Screensaver Settings',
+    subtitle: 'Configure language, calculation method, clock format, and display options',
+    cityBtn: (city) => `City: ${city}`,
+    languageHeading: 'Application Language (Follows System Language)',
+    languageAuto: 'Auto (System Language)',
+    languageAr: 'العربية',
+    languageEn: 'English',
+    languageFr: 'Français',
+    methodHeading: 'Calculation Method',
+    madhabHeading: 'Asr Juristic Method',
+    shafiLabel: 'Standard (Shafi)',
+    hanafiLabel: 'Hanafi',
+    clockHeading: 'Clock Format',
+    format24: '24-Hour',
+    format12: '12-Hour',
+    secondsOn: 'Show Seconds: On',
+    secondsOff: 'Show Seconds: Off',
+    hijriHeading: 'Hijri Date Offset',
+    hijriAuto: 'Auto (0)',
+    hijriDays: (offset) => (offset > 0 ? `+${offset} d` : `${offset} d`),
+    screensaverHeading: 'Screensaver & Android TV Options',
+    enterFullscreen: 'Enter Fullscreen (Screensaver)',
+    exitFullscreen: 'Exit Fullscreen',
+    wakeLockOn: 'Keep Screen Awake: On',
+    wakeLockOff: 'Keep Screen Awake: Off',
+    wakeLockActiveHint: 'Screen stays awake as a screensaver',
+    wakeLockPendingHint: 'Will activate when screen is visible',
+    wakeLockUnsupportedHint: 'Controlled by device display timeout',
+    oledOn: 'OLED Burn-in Shift: On',
+    oledOff: 'OLED Burn-in Shift: Off',
+    oledHint: 'Gentle pixel shift to protect OLED TV panels',
+    quranAutoPlayOn: 'Quran on Screensaver: On',
+    quranAutoPlayOff: 'Quran on Screensaver: Off',
+    quranAutoPlayHint: 'Automatically recites Quran when screensaver activates',
+  },
+  quran: {
+    modalTitle: 'Listen to the Holy Quran',
+    playingLocalLabel: 'Playing saved Quran audio from device',
+    nowReciting: 'Selected Recitation',
+    loadingAudio: 'Loading recitation...',
+    prevSurah: 'Previous Surah',
+    pause: 'Pause',
+    play: 'Listen Now',
+    nextSurah: 'Next Surah',
+    autoPlayToggle: 'Auto-play when screensaver activates',
+    onLabel: 'On',
+    offLabel: 'Off',
+    volumeLabel: 'Quran Volume',
+    localHint: 'Optionally upload a local Quran MP3 from your device for offline playback',
+    changeLocal: 'Change File',
+    uploadLocal: 'From Device',
+    removeLocal: 'Remove',
+    reciterLabel: 'Select Reciter',
+    searchSurah: 'Search Surah name or number...',
+    localSaved: (name) => `Saved local Quran audio "${name}" on device.`,
+    playError: 'Unable to stream audio right now. Check your connection or upload a local file.',
+  },
+  about: {
+    title: 'Salat Al-Muslim — Islamic Screensaver',
+    subtitle: 'Elegant dark emerald & gold screensaver built for Android Phones and Android TV',
+    tvTitle: 'Android TV & Remote Support',
+    tvDesc: 'Widescreen layout for 1080p & 4K with D-Pad arrow navigation and OLED protection.',
+    mobileTitle: 'Android Phone & Geolocation',
+    mobileDesc: 'Responsive touch-friendly cards with automatic GPS location and Qibla compass.',
+    privacyTitle: 'Local Audio Privacy',
+    privacyDesc: 'Custom Adhan files are stored strictly locally in your device storage (IndexedDB).',
+    remoteTitle: 'Remote & Keyboard Controls',
+    remoteArrows: 'Arrows (↑ ↓ ← →):',
+    remoteArrowsDesc: 'Navigate cards and menus',
+    remoteOk: 'OK / Enter:',
+    remoteOkDesc: 'Open or activate item',
+    remoteBack: 'Back / Esc:',
+    remoteBackDesc: 'Close modal or return Home',
+    remoteFs: 'Fullscreen:',
+    remoteFsDesc: 'Edge-to-edge screensaver mode',
+    developerLabel: 'Developer:',
+    developerName: 'Tataiat Abdellatif',
+    dedicationText:
+      'I built this application as a continuous charity (Sadaqah Jariyah) dedicated to the souls of my beloved mother and father, may Allah have mercy on them.',
+  },
+  methods: {
+    UmmAlQura: { name: 'Umm Al-Qura (Makkah)', desc: 'Saudi Arabia standard' },
+    MuslimWorldLeague: { name: 'Muslim World League', desc: 'Europe, Levant & North Africa' },
+    Egyptian: { name: 'Egyptian General Authority', desc: 'Egypt, Sudan & Africa' },
+    Dubai: { name: 'UAE (Dubai)', desc: 'Dubai Islamic Affairs' },
+    Qatar: { name: 'Qatar', desc: 'Qatar Awqaf' },
+    Kuwait: { name: 'Kuwait', desc: 'Kuwait Awqaf' },
+    Karachi: { name: 'University of Karachi', desc: 'Pakistan, India & South Asia' },
+    NorthAmerica: { name: 'ISNA (North America)', desc: 'USA & Canada' },
+    Turkey: { name: 'Diyanet (Turkey)', desc: 'Turkey & Balkans' },
+    Singapore: { name: 'Singapore / SE Asia', desc: 'Malaysia, Indonesia & Singapore' },
+  },
+  duaTranslated:
+    'O Allah, Lord of this perfect call and established prayer, grant Muhammad the Wasilah and excellence, and raise him to the praiseworthy station You have promised him.',
+};
+
+const FR_PACK: TranslationPack = {
+  appTitle: 'Salat Al-Muslim',
+  soundOn: 'Son activé',
+  soundMuted: 'Muet',
+  muteLabel: 'Couper le son de l’Adhan',
+  unmuteLabel: 'Activer le son de l’Adhan',
+  fullscreen: 'Écran de veille',
+  exitFullscreen: 'Réduire',
+  quranBtn: 'Saint Coran',
+  quranQuickPlay: 'Écouter le Coran',
+  quranQuickPause: 'Mettre en pause',
+  nav: {
+    home: 'Accueil',
+    qibla: 'Qibla',
+    notifications: 'Alertes',
+    settings: 'Paramètres',
+    about: 'À propos',
+  },
+  prayers: {
+    fajr: 'Fajr',
+    sunrise: 'Lever du soleil',
+    dhuhr: 'Dhuhr',
+    asr: 'Asr',
+    maghrib: 'Maghrib',
+    isha: 'Isha',
+  },
+  home: {
+    currentTime: 'Heure actuelle',
+    timeRemaining: 'Temps restant',
+    timeRemainingFor: (name, isSunrise) =>
+      isSunrise ? 'Temps restant avant le lever' : `Temps restant pour ${name}`,
+    afterDuration: (dur) => `Dans ${dur}`,
+    upcomingLabel: 'Prochaine',
+    sunriseTitle: 'Lever du soleil',
+    nextSunriseAfter: (dur) => `Prochain lever dans ${dur}`,
+    tabVerse: 'Verset du jour',
+    tabHadith: 'Hadith',
+    tabDua: 'Doua Adhan',
+    autoCycleHint: 'Alternance auto toutes les 5 min',
+    prev: 'Précédent',
+    next: 'Suivant',
+    am: 'Matin',
+    pm: 'Soir',
+  },
+  cityModal: {
+    title: 'Ville et localisation',
+    detectGps: 'Localisation automatique (GPS)',
+    detectingGps: 'Localisation en cours...',
+    manualCoords: 'Coordonnées manuelles',
+    cityNameOptional: 'Nom de la ville (optionnel)',
+    latPlaceholder: 'Latitude',
+    lngPlaceholder: 'Longitude',
+    applyCoords: 'Valider les coordonnées',
+    searchPlaceholder: 'Rechercher une ville ou un pays...',
+    noResults: 'Aucune ville trouvée. Utilisez le GPS ou les coordonnées manuelles.',
+    gpsUnsupported: 'La géolocalisation n’est pas prise en charge sur cet appareil.',
+    gpsDenied: 'Autorisation refusée. Activez la localisation ou choisissez une ville.',
+    gpsFailed: 'Impossible d’obtenir la position GPS pour le moment.',
+    invalidCoords: 'Veuillez saisir une latitude (-90 à 90) et longitude (-180 à 180) valides.',
+  },
+  adhanOverlay: {
+    sunriseNow: 'C’est l’heure du lever du soleil',
+    adhanNow: (name) => `C’est l’heure de l’Adhan : ${name}`,
+    playingCustom: 'Lecture de votre fichier Adhan enregistré',
+    playingChime: 'Lecture de la sonnerie intégrée',
+    muted: 'Le son est coupé',
+    duaTitle: 'Doua après l’Adhan',
+    stopButton: 'Arrêter et revenir',
+  },
+  qibla: {
+    title: 'Direction de la Qibla',
+    subtitle: 'Calcul astronomique précis vers la Kaaba à La Mecque',
+    north: 'N',
+    east: 'E',
+    south: 'S',
+    west: 'O',
+    aligned: 'Vous êtes orienté vers la Qibla',
+    bearingLabel: 'Angle depuis le Nord',
+    distanceLabel: 'Distance vers la Kaaba',
+    kmUnit: 'km',
+    sensorTitle: 'Boussole de l’appareil',
+    enableSensor: 'Activer la boussole',
+    disableSensor: 'Arrêter la boussole',
+    manualRotateLabel: 'Simuler le Nord manuellement (TV) :',
+    resetNorth: 'Réinitialiser (0°)',
+    coordsLabel: 'Coordonnées actuelles :',
+    sensorDenied: 'Autorisation de la boussole refusée.',
+    sensorUnavailable: 'Aucun capteur magnétique détecté sur cet appareil.',
+    sensorError: 'Impossible d’activer le capteur de boussole.',
+  },
+  notifications: {
+    title: 'Audio Adhan personnalisé et alertes',
+    subtitle: 'Ajoutez votre fichier audio d’Adhan depuis l’appareil pour le lire automatiquement',
+    testAdhan: 'Tester l’écran Adhan',
+    regularTitle: 'Adhan général (Dhuhr, Asr, Maghrib, Isha)',
+    regularSubtitle: 'Joué pour les 4 prières (et Fajr si aucun fichier Fajr n’est défini)',
+    fajrTitle: 'Adhan du Fajr (optionnel)',
+    fajrSubtitle: 'Fichier audio spécifique pour le Fajr',
+    savedLocally: 'Enregistré localement sur l’appareil',
+    noFileSelected: 'Aucun fichier choisi (sonnerie intégrée par défaut).',
+    changeFile: 'Changer le fichier',
+    addFromDevice: 'Ajouter depuis l’appareil',
+    listen: 'Écouter',
+    stopPreview: 'Arrêter',
+    deleteBtn: 'Supprimer',
+    volumeLabel: 'Volume de l’Adhan',
+    soundEnabled: 'Son : Activé',
+    soundDisabled: 'Son : Muet',
+    showDuaYes: 'Afficher Doua : Oui',
+    showDuaNo: 'Afficher Doua : Non',
+    alertsHeading: 'Alertes par prière',
+    notifGranted: 'Notifications activées',
+    enableBrowserNotif: 'Activer les notifications',
+    alertOn: 'Activé',
+    alertOff: 'Désactivé',
+    invalidAudio: 'Veuillez sélectionner un fichier audio valide (MP3, WAV, OGG, M4A).',
+    saveError: 'Erreur lors de l’enregistrement du fichier audio.',
+    savedFajr: (name) => `Adhan du Fajr "${name}" enregistré sur l’appareil.`,
+    savedRegular: (name) => `Adhan "${name}" enregistré sur l’appareil.`,
+  },
+  settings: {
+    title: 'Paramètres et écran de veille',
+    subtitle: 'Langue, méthode de calcul, format de l’heure et affichage TV',
+    cityBtn: (city) => `Ville : ${city}`,
+    languageHeading: 'Langue de l’application (suit la langue du système)',
+    languageAuto: 'Auto (Langue du système)',
+    languageAr: 'العربية',
+    languageEn: 'English',
+    languageFr: 'Français',
+    methodHeading: 'Méthode de calcul',
+    madhabHeading: 'École juridique pour l’Asr',
+    shafiLabel: 'Standard (Chafiite)',
+    hanafiLabel: 'Hanafite',
+    clockHeading: 'Format de l’horloge',
+    format24: '24 heures',
+    format12: '12 heures',
+    secondsOn: 'Afficher les secondes : Oui',
+    secondsOff: 'Afficher les secondes : Non',
+    hijriHeading: 'Ajustement date Hégirienne',
+    hijriAuto: 'Auto (0)',
+    hijriDays: (offset) => (offset > 0 ? `+${offset} j` : `${offset} j`),
+    screensaverHeading: 'Options écran de veille & Android TV',
+    enterFullscreen: 'Plein écran (Écran de veille)',
+    exitFullscreen: 'Quitter le plein écran',
+    wakeLockOn: 'Maintenir l’écran allumé : Oui',
+    wakeLockOff: 'Maintenir l’écran allumé : Non',
+    wakeLockActiveHint: 'L’écran reste allumé en veille',
+    wakeLockPendingHint: 'S’activera au retour sur l’écran',
+    wakeLockUnsupportedHint: 'Dépend de la mise en veille de l’appareil',
+    oledOn: 'Protection OLED : Activée',
+    oledOff: 'Protection OLED : Désactivée',
+    oledHint: 'Décalage subtil des pixels pour écrans OLED',
+    quranAutoPlayOn: 'Coran sur écran de veille : Activé',
+    quranAutoPlayOff: 'Coran sur écran de veille : Désactivé',
+    quranAutoPlayHint: 'Lance la récitation automatiquement en mode veille',
+  },
+  quran: {
+    modalTitle: 'Écouter le Saint Coran',
+    playingLocalLabel: 'Lecture du fichier Coran enregistré',
+    nowReciting: 'Récitation sélectionnée',
+    loadingAudio: 'Chargement de la récitation...',
+    prevSurah: 'Sourate précédente',
+    pause: 'Pause',
+    play: 'Écouter',
+    nextSurah: 'Sourate suivante',
+    autoPlayToggle: 'Lecture auto à l’activation de l’écran de veille',
+    onLabel: 'Activé',
+    offLabel: 'Désactivé',
+    volumeLabel: 'Volume du Coran',
+    localHint: 'Ajoutez un fichier MP3 local depuis votre appareil pour écoute hors ligne',
+    changeLocal: 'Changer le fichier',
+    uploadLocal: 'Depuis l’appareil',
+    removeLocal: 'Supprimer',
+    reciterLabel: 'Choisir le récitateur',
+    searchSurah: 'Rechercher une sourate ou un numéro...',
+    localSaved: (name) => `Fichier Coran "${name}" enregistré localement.`,
+    playError: 'Lecture impossible pour le moment. Vérifiez votre connexion ou utilisez un fichier local.',
+  },
+  about: {
+    title: 'Salat Al-Muslim — Écran de veille islamique',
+    subtitle: 'Interface vert émeraude et or conçue pour Android et Android TV',
+    tvTitle: 'Support Android TV et télécommande',
+    tvDesc: 'Affichage panoramique 1080p/4K avec navigation par flèches (D-Pad) et protection OLED.',
+    mobileTitle: 'Android Mobile & Géolocalisation',
+    mobileDesc: 'Cartes tactiles avec détection GPS automatique et boussole Qibla.',
+    privacyTitle: 'Confidentialité audio locale',
+    privacyDesc: 'Vos fichiers Adhan sont conservés localement sur votre appareil (IndexedDB).',
+    remoteTitle: 'Commandes télécommande & clavier',
+    remoteArrows: 'Flèches (↑ ↓ ← →) :',
+    remoteArrowsDesc: 'Naviguer entre les éléments',
+    remoteOk: 'OK / Entrée :',
+    remoteOkDesc: 'Activer ou ouvrir l’élément',
+    remoteBack: 'Retour / Échap :',
+    remoteBackDesc: 'Fermer ou revenir à l’accueil',
+    remoteFs: 'Plein écran :',
+    remoteFsDesc: 'Mode écran de veille complet',
+    developerLabel: 'Développeur :',
+    developerName: 'Tataiat Abdellatif',
+    dedicationText:
+      'J’ai développé cette application en hommage aux âmes de ma mère et de mon père (Sadaqah Jariyah), qu’Allah leur fasse miséricorde.',
+  },
+  methods: {
+    UmmAlQura: { name: 'Umm Al-Qura (La Mecque)', desc: 'Arabie Saoudite' },
+    MuslimWorldLeague: { name: 'Ligue Islamique Mondiale', desc: 'Europe, Levant et Maghreb' },
+    Egyptian: { name: 'Autorité Égyptienne', desc: 'Égypte, Soudan et Afrique' },
+    Dubai: { name: 'Émirats (Dubaï)', desc: 'Affaires islamiques de Dubaï' },
+    Qatar: { name: 'Qatar', desc: 'Calendrier du Qatar' },
+    Kuwait: { name: 'Koweït', desc: 'Ministère des Awqaf du Koweït' },
+    Karachi: { name: 'Université de Karachi', desc: 'Pakistan, Inde et Asie du Sud' },
+    NorthAmerica: { name: 'ISNA (Amérique du Nord)', desc: 'États-Unis et Canada' },
+    Turkey: { name: 'Diyanet (Turquie)', desc: 'Turquie et Balkans' },
+    Singapore: { name: 'Singapour / Asie du Sud-Est', desc: 'Malaisie, Indonésie, Singapour' },
+  },
+  duaTranslated:
+    'Ô Allah, Maître de cet appel parfait et de la prière qui va s’accomplir, accorde à Mouhammad la Wasilah et l’excellence, et élève-le au rang louable que Tu lui as promis.',
+};
+
+export const TRANSLATIONS: Record<ResolvedLanguage, TranslationPack> = {
+  ar: AR_PACK,
+  en: EN_PACK,
+  fr: FR_PACK,
+};
