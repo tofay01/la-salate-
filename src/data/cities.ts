@@ -239,7 +239,23 @@ export const CITIES: CityOption[] = [
     countryAr: 'فرنسا',
     latitude: 48.8566,
     longitude: 2.3522,
-    defaultMethod: 'MuslimWorldLeague',
+    defaultMethod: 'UOIF',
+  },
+  {
+    id: 'lyon',
+    nameAr: 'ليون',
+    countryAr: 'فرنسا',
+    latitude: 45.764,
+    longitude: 4.8357,
+    defaultMethod: 'UOIF',
+  },
+  {
+    id: 'marseille',
+    nameAr: 'مارسيليا',
+    countryAr: 'فرنسا',
+    latitude: 43.2965,
+    longitude: 5.3698,
+    defaultMethod: 'UOIF',
   },
   {
     id: 'berlin',
@@ -259,6 +275,45 @@ export const CITIES: CityOption[] = [
   },
 ];
 
+export function isCoordinatesInFrance(lat: number, lng: number): boolean {
+  return lat >= 41.3 && lat <= 51.2 && lng >= -5.2 && lng <= 9.6;
+}
+
+export function resolveCityFromCoords(lat: number, lng: number): CityOption {
+  let nearest: CityOption | null = null;
+  let minDist = Infinity;
+  for (const c of CITIES) {
+    const d = Math.hypot(c.latitude - lat, c.longitude - lng);
+    if (d < minDist) {
+      minDist = d;
+      nearest = c;
+    }
+  }
+
+  const inFrance = isCoordinatesInFrance(lat, lng);
+  const method = inFrance ? 'UOIF' : nearest?.defaultMethod ?? 'MuslimWorldLeague';
+
+  if (nearest && minDist < 0.45) {
+    return {
+      ...nearest,
+      latitude: lat,
+      longitude: lng,
+      defaultMethod: method,
+      isCustomGps: true,
+    };
+  }
+
+  return {
+    id: `gps-${lat}-${lng}`,
+    nameAr: 'موقعي الحالي (GPS)',
+    countryAr: `${lat.toFixed(2)}° , ${lng.toFixed(2)}°`,
+    latitude: lat,
+    longitude: lng,
+    defaultMethod: method,
+    isCustomGps: true,
+  };
+}
+
 export const CALCULATION_METHOD_LABELS: Record<
   CityOption['defaultMethod'],
   { nameAr: string; descriptionAr: string }
@@ -270,6 +325,10 @@ export const CALCULATION_METHOD_LABELS: Record<
   MuslimWorldLeague: {
     nameAr: 'رابطة العالم الإسلامي',
     descriptionAr: 'مناسب لأوروبا وبلاد الشام والمغرب العربي',
+  },
+  UOIF: {
+    nameAr: 'اتحاد المنظمات الإسلامية في فرنسا (UOIF / Musulmans de France)',
+    descriptionAr: 'المعتمد في فرنسا (زاوية الفجر والعشاء 12°)',
   },
   Egyptian: {
     nameAr: 'الهيئة المصرية العامة للمساحة',

@@ -7,6 +7,7 @@ import {
   Info,
   Maximize2,
   Minimize2,
+  Navigation,
   Pause,
   Play,
   Settings,
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react';
 import { AboutView } from './components/AboutView';
 import { AdhanOverlay } from './components/AdhanOverlay';
+import { BottomTicker } from './components/BottomTicker';
 import { CityModal } from './components/CityModal';
 import { MosqueBrandEmblem } from './components/IslamicArtwork';
 import { NotificationsView } from './components/NotificationsView';
@@ -22,7 +24,8 @@ import { QiblaView } from './components/QiblaView';
 import { QuranModal } from './components/QuranModal';
 import { ScreensaverHome } from './components/ScreensaverHome';
 import { SettingsView } from './components/SettingsView';
-import { CITIES } from './data/cities';
+import { CITIES, resolveCityFromCoords } from './data/cities';
+import { ADHAN_DUA } from './data/islamicContent';
 import { buildSurahAudioUrl, QURAN_SURAHS } from './data/quranSurahs';
 import { getCityDisplayName, resolveSystemLanguage, TRANSLATIONS } from './i18n/translations';
 import {
@@ -41,6 +44,8 @@ import {
   getAdhanAudioRecord,
   getAllAdhanAudioMeta,
   saveAdhanAudio,
+  speakAdhanDua,
+  stopAdhanDua,
 } from './utils/audioStorage';
 import { computePrayerSchedule } from './utils/prayerService';
 import { useTvRemoteNavigation } from './utils/tvNavigation';
@@ -113,6 +118,7 @@ export default function App() {
 
   const [audioMeta, setAudioMeta] = useState<Partial<Record<AudioSlot, StoredAudioMeta>>>({});
   const [previewPlayingSlot, setPreviewPlayingSlot] = useState<AudioSlot | null>(null);
+  const [gpsDetecting, setGpsDetecting] = useState(false);
   const [quranModalOpen, setQuranModalOpen] = useState(false);
   const [quranIsPlaying, setQuranIsPlaying] = useState(false);
   const [quranIsLoading, setQuranIsLoading] = useState(false);
@@ -122,14 +128,17 @@ export default function App() {
     prayerKey: PrayerKey;
     prayerName: string;
     audioSource: 'custom' | 'chime' | 'silent';
+    isDuaStage: boolean;
   }>({
     isOpen: false,
     prayerKey: 'dhuhr',
     prayerName: 'الظهر',
     audioSource: 'chime',
+    isDuaStage: false,
   });
 
   const audioControllerRef = useRef<AdhanAudioController | null>(null);
+  const adhanSessionIdRef = useRef<number>(0);
   const quranAudioRef = useRef<HTMLAudioElement | null>(null);
   const quranObjectUrlRef = useRef<string | null>(null);
   const activeQuranSourceKeyRef = useRef<string>('');
@@ -201,40 +210,13 @@ export default function App() {
         if (cancelled) return;
         const lat = Math.round(pos.coords.latitude * 10000) / 10000;
         const lng = Math.round(pos.coords.longitude * 10000) / 10000;
-
-        let nearest: CityOption | null = null;
-        let minDist = Infinity;
-        for (const c of CITIES) {
-          const d = Math.hypot(c.latitude - lat, c.longitude - lng);
-          if (d < minDist) {
-            minDist = d;
-            nearest = c;
-          }
-        }
-
-        const resolvedCity: CityOption =
-          nearest && minDist < 0.45
-            ? {
-                ...nearest,
-                latitude: lat,
-                longitude: lng,
-                isCustomGps: true,
-              }
-            : {
-                id: `gps-${lat}-${lng}`,
-                nameAr: 'موقعي الحالي (GPS)',
-                countryAr: `${lat.toFixed(2)}° , ${lng.toFixed(2)}°`,
-                latitude: lat,
-                longitude: lng,
-                defaultMethod: nearest?.defaultMethod ?? 'MuslimWorldLeague',
-                isCustomGps: true,
-              };
+        const resolvedCity = resolveCityFromCoords(lat, lng);
 
         setSettings((prev) => ({
           ...prev,
           city: resolvedCity,
           citySelectionMode: 'auto',
-          calculationMethod: nearest?.defaultMethod ?? prev.calculationMethod,
+          calculationMethod: resolvedCity.defaultMethod,
         }));
       },
       () => {
@@ -397,9 +379,10 @@ export default function App() {
     }
   }, [settings.quranReciterId, settings.quranSurahNumber, quranIsPlaying, audioMeta.quran, startQuran]);
 
-  // Cleanup Quran audio on unmount
+  // Cleanup Quran & Adhan Dua audio on unmount
   useEffect(() => {
     return () => {
+      stopAdhanDua();
       if (quranAudioRef.current) {
         quranAudioRef.current.pause();
         quranAudioRef.current = null;
@@ -493,19 +476,29 @@ export default function App() {
     [now, settings.city, settings.calculationMethod, settings.madhab, settings.use24Hour, resolvedLang]
   );
 
-  // Trigger Adhan Playback & Overlay
+  // Trigger Adhan Playback & Overlay (auto-plays written & spoken Adhan Dua upon completion)
   const triggerAdhan = useCallback(
     async (prayerKey: PrayerKey) => {
       const prayerName = t.prayers[prayerKey];
       const slot: AudioSlot = prayerKey === 'fajr' ? 'fajr' : 'regular';
+      const sessionId = ++adhanSessionIdRef.current;
 
-      // Pause Quran recitation so Adhan plays clearly
+      // Pause Quran recitation and any prior Adhan Dua so Adhan plays clearly
       pauseQuran();
+      stopAdhanDua();
       setPreviewPlayingSlot(null);
 
       let source: 'custom' | 'chime' | 'silent' = 'silent';
       if (settings.enableSound && audioControllerRef.current) {
-        source = await audioControllerRef.current.play(slot, settings.adhanVolume);
+        source = await audioControllerRef.current.play(slot, settings.adhanVolume, () => {
+          if (adhanSessionIdRef.current !== sessionId || prayerKey === 'sunrise') return;
+          setAdhanOverlayState((prev) =>
+            prev.isOpen ? { ...prev, isDuaStage: true } : prev
+          );
+          if (settingsRef.current.enableSound) {
+            speakAdhanDua(ADHAN_DUA.mainDua, settingsRef.current.adhanVolume);
+          }
+        });
       }
 
       setAdhanOverlayState({
@@ -513,6 +506,7 @@ export default function App() {
         prayerKey,
         prayerName,
         audioSource: source,
+        isDuaStage: false,
       });
 
       if (
@@ -565,9 +559,11 @@ export default function App() {
   }, [settings.adhanVolume]);
 
   const handleStopAdhan = useCallback(() => {
+    adhanSessionIdRef.current += 1;
     audioControllerRef.current?.stop();
+    stopAdhanDua();
     setPreviewPlayingSlot(null);
-    setAdhanOverlayState((prev) => ({ ...prev, isOpen: false }));
+    setAdhanOverlayState((prev) => ({ ...prev, isOpen: false, isDuaStage: false }));
   }, []);
 
   const handleTogglePreviewAudio = useCallback(
@@ -621,6 +617,33 @@ export default function App() {
     },
     []
   );
+
+  const handleQuickGps = useCallback(() => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setCityModalOpen(true);
+      return;
+    }
+    setGpsDetecting(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = Math.round(pos.coords.latitude * 10000) / 10000;
+        const lng = Math.round(pos.coords.longitude * 10000) / 10000;
+        const resolvedCity = resolveCityFromCoords(lat, lng);
+        setSettings((prev) => ({
+          ...prev,
+          city: resolvedCity,
+          citySelectionMode: 'auto',
+          calculationMethod: resolvedCity.defaultMethod,
+        }));
+        setGpsDetecting(false);
+      },
+      () => {
+        setGpsDetecting(false);
+        setCityModalOpen(true);
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+    );
+  }, []);
 
   const handleToggleFullscreen = useCallback(async () => {
     const entering = !document.fullscreenElement;
@@ -740,6 +763,26 @@ export default function App() {
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          {/* Quick GPS Location Button next to Holy Quran Controls */}
+          <button
+            type="button"
+            data-tv-focusable="true"
+            onClick={handleQuickGps}
+            disabled={gpsDetecting}
+            className={`min-h-[40px] min-w-[40px] tv:min-h-[42px] px-3 rounded-xl border-2 flex items-center justify-center gap-1.5 text-xs sm:text-sm font-bold transition-colors cursor-pointer disabled:opacity-60 ${
+              settings.city.isCustomGps
+                ? 'border-[#FFF1B8] bg-[#D4AF37]/25 text-[#FFF4CC] shadow-[0_0_16px_rgba(248,228,160,0.35)]'
+                : 'border-[#F3D478] bg-[#07261F]/85 text-[#F3D478] hover:border-[#FFF1B8] shadow-[0_0_12px_rgba(243,212,120,0.2)]'
+            }`}
+            aria-label={t.gpsBtn}
+            title={cityLabel.name}
+          >
+            <Navigation className={`w-4 h-4 tv:w-5 tv:h-5 shrink-0 ${gpsDetecting ? 'animate-spin' : ''}`} />
+            <span className="whitespace-nowrap">
+              {gpsDetecting ? t.gpsDetecting : t.gpsBtn}
+            </span>
+          </button>
+
           {/* Optional Quran Recitation Quick Toggle & Player Opener */}
           <div className="flex items-center gap-1.5">
             <button
@@ -825,7 +868,7 @@ export default function App() {
       </header>
 
       {/* MAIN SHELL */}
-      <div className="relative z-10 flex-1 min-h-0 w-full max-w-[1720px] mx-auto px-3 sm:px-5 tv:px-6 pt-1 pb-20 tv:pb-3 flex flex-col tv:flex-row gap-3 tv:gap-4">
+      <div className="relative z-10 flex-1 min-h-0 w-full max-w-[1720px] mx-auto px-3 sm:px-5 tv:px-6 pt-1 pb-28 tv:pb-1.5 flex flex-col tv:flex-row gap-3 tv:gap-4">
         <aside
           aria-label="Main Navigation"
           className="hidden tv:flex flex-col justify-center gap-2 w-40 lg:w-48 xl:w-52 shrink-0"
@@ -907,6 +950,9 @@ export default function App() {
         </main>
       </div>
 
+      {/* ANIMATED BOTTOM TICKER FOR AD'IYAH & HADITHS */}
+      <BottomTicker lang={resolvedLang} />
+
       {/* MOBILE BOTTOM TAB BAR */}
       <nav
         aria-label="Quick Navigation"
@@ -969,6 +1015,7 @@ export default function App() {
         cityName={cityLabel.name}
         audioSource={adhanOverlayState.audioSource}
         showDua={settings.showAdhanDuaOverlay}
+        isDuaStage={adhanOverlayState.isDuaStage}
         onStop={handleStopAdhan}
       />
     </div>

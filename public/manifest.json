@@ -11,9 +11,9 @@
   "dir": "rtl",
   "icons": [
     {
-      "src": "/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "/assets/aistudio/89eaa2cc-f338-4c1f-b4a5-362bfa6146ac_cf46e49d.webp",
+      "sizes": "512x512",
+      "type": "image/webp",
       "purpose": "any maskable"
     }
   ]

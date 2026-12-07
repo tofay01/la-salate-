@@ -3,6 +3,7 @@ export type PrayerKey = 'fajr' | 'sunrise' | 'dhuhr' | 'asr' | 'maghrib' | 'isha
 export type CalculationMethodId =
   | 'UmmAlQura'
   | 'MuslimWorldLeague'
+  | 'UOIF'
   | 'Egyptian'
   | 'Karachi'
   | 'NorthAmerica'
@@ -12,7 +13,7 @@ export type CalculationMethodId =
   | 'Turkey'
   | 'Singapore';
 
-export type MadhabId = 'shafi' | 'hanafi';
+export type MadhabId = 'shafi' | 'maliki' | 'hanafi';
 
 export type NavTabId = 'home' | 'qibla' | 'notifications' | 'settings' | 'about';
 

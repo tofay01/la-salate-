@@ -76,8 +76,32 @@
   animation: oledDrift 120s ease-in-out infinite;
 }
 
+@keyframes islamicTickerScroll {
+  0% {
+    transform: translate3d(0%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.islamic-ticker-track {
+  display: flex;
+  width: max-content;
+  animation: islamicTickerScroll 115s linear infinite;
+  will-change: transform;
+}
+
+.islamic-ticker-viewport:hover .islamic-ticker-track,
+.islamic-ticker-viewport:focus-within .islamic-ticker-track {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .oled-shift-active {
+    animation: none;
+  }
+  .islamic-ticker-track {
     animation: none;
   }
   [data-tv-focusable="true"]:focus-visible,

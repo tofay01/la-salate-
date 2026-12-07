@@ -13,6 +13,7 @@ interface AdhanOverlayProps {
   cityName: string;
   audioSource: 'custom' | 'chime' | 'silent';
   showDua: boolean;
+  isDuaStage?: boolean;
   onStop: () => void;
 }
 
@@ -24,6 +25,7 @@ export const AdhanOverlay: React.FC<AdhanOverlayProps> = ({
   cityName,
   audioSource,
   showDua,
+  isDuaStage = false,
   onStop,
 }) => {
   if (!isOpen) return null;
@@ -31,6 +33,7 @@ export const AdhanOverlay: React.FC<AdhanOverlayProps> = ({
   const pack = TRANSLATIONS[lang];
   const t = pack.adhanOverlay;
   const isSunrise = prayerKey === 'sunrise';
+  const showDuaBox = !isSunrise && (showDua || isDuaStage);
 
   return (
     <div
@@ -52,17 +55,19 @@ export const AdhanOverlay: React.FC<AdhanOverlayProps> = ({
           <div className="text-sm sm:text-base text-[#D4AF37]">{cityName}</div>
 
           <h2 className="font-amiri text-3xl sm:text-5xl font-bold text-[#F8E4A0] leading-tight">
-            {isSunrise ? t.sunriseNow : t.adhanNow(prayerName)}
+            {isSunrise ? t.sunriseNow : isDuaStage ? t.duaTitle : t.adhanNow(prayerName)}
           </h2>
 
           <div className="flex items-center gap-2 text-xs sm:text-sm text-[#B7C9C3]">
             {audioSource === 'silent' ? (
               <VolumeX className="w-4 h-4 text-[#D4AF37]" />
             ) : (
-              <Volume2 className="w-4 h-4 text-[#F3D478]" />
+              <Volume2 className={`w-4 h-4 ${isDuaStage ? 'text-[#FFF1B8] animate-pulse' : 'text-[#F3D478]'}`} />
             )}
             <span>
-              {audioSource === 'custom'
+              {isDuaStage
+                ? t.playingDua
+                : audioSource === 'custom'
                 ? t.playingCustom
                 : audioSource === 'chime'
                 ? t.playingChime
@@ -70,8 +75,14 @@ export const AdhanOverlay: React.FC<AdhanOverlayProps> = ({
             </span>
           </div>
 
-          {showDua && (
-            <div className="mt-2 w-full rounded-2xl border-2 border-[#F3D478]/85 bg-[#051C17]/80 p-5 sm:p-6 space-y-2">
+          {showDuaBox && (
+            <div
+              className={`mt-2 w-full rounded-2xl border-2 p-5 sm:p-6 space-y-2 transition-all ${
+                isDuaStage
+                  ? 'border-[#FFF1B8] bg-[#09342B]/90 shadow-[0_0_28px_rgba(248,228,160,0.35)]'
+                  : 'border-[#F3D478]/85 bg-[#051C17]/80'
+              }`}
+            >
               <div className="text-xs sm:text-sm font-bold text-[#F3D478]">{t.duaTitle}</div>
               <p className="font-amiri text-xl sm:text-2xl leading-loose text-[#F6F2E7]" dir="rtl">
                 {ADHAN_DUA.mainDua}

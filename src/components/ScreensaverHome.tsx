@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  BookOpen,
   Calendar,
   ChevronDown,
   ChevronLeft,
@@ -8,11 +9,7 @@ import {
   MapPin,
   Navigation,
 } from 'lucide-react';
-import {
-  ADHAN_DUA,
-  DAILY_HADITHS,
-  DAILY_VERSES,
-} from '../data/islamicContent';
+import { DAILY_VERSES } from '../data/islamicContent';
 import { getCityDisplayName, TRANSLATIONS } from '../i18n/translations';
 import { AppSettings, PrayerEntry, PrayerScheduleSummary, ResolvedLanguage } from '../types';
 import {
@@ -38,8 +35,6 @@ interface ScreensaverHomeProps {
   onPrayerCardSelect: (entry: PrayerEntry) => void;
 }
 
-type ReflectionTab = 'verse' | 'hadith' | 'dua';
-
 export const ScreensaverHome: React.FC<ScreensaverHomeProps> = ({
   now,
   lang,
@@ -48,12 +43,7 @@ export const ScreensaverHome: React.FC<ScreensaverHomeProps> = ({
   onOpenCityModal,
   onPrayerCardSelect,
 }) => {
-  const [manualSelection, setManualSelection] = useState<{
-    tab: ReflectionTab;
-    slot: number;
-  } | null>(null);
   const [verseOffset, setVerseOffset] = useState(0);
-  const [hadithOffset, setHadithOffset] = useState(0);
   const [mosqueImgError, setMosqueImgError] = useState(false);
   const [sunriseImgError, setSunriseImgError] = useState(false);
 
@@ -61,24 +51,12 @@ export const ScreensaverHome: React.FC<ScreensaverHomeProps> = ({
   const isRtl = lang === 'ar';
   const cityLabel = getCityDisplayName(settings.city, lang);
 
-  // Alternate between Quranic Verse and Prophetic Hadith every 5 minutes
-  const fiveMinSlot = Math.floor(now.getTime() / (5 * 60 * 1000));
-  const autoTab: ReflectionTab = fiveMinSlot % 2 === 0 ? 'verse' : 'hadith';
-  const reflectionTab: ReflectionTab =
-    manualSelection && manualSelection.slot === fiveMinSlot
-      ? manualSelection.tab
-      : autoTab;
-
-  const autoCycleIndex = Math.floor(fiveMinSlot / 2);
+  // Rotate Quranic verses periodically (every 5 minutes) or manually
+  const autoCycleIndex = Math.floor(now.getTime() / (5 * 60 * 1000));
   const verseIdx =
     ((autoCycleIndex + verseOffset) % DAILY_VERSES.length + DAILY_VERSES.length) %
     DAILY_VERSES.length;
-  const hadithIdx =
-    ((autoCycleIndex + hadithOffset) % DAILY_HADITHS.length + DAILY_HADITHS.length) %
-    DAILY_HADITHS.length;
-
   const activeVerse = DAILY_VERSES[verseIdx];
-  const activeHadith = DAILY_HADITHS[hadithIdx];
 
   const liveClock = formatLiveClock(now, settings.use24Hour, settings.showSeconds, lang);
   const gregorianDate = formatGregorianDate(now, lang);
@@ -88,16 +66,8 @@ export const ScreensaverHome: React.FC<ScreensaverHomeProps> = ({
   const remainingPhrase = formatDurationPhrase(schedule.remainingMs, lang);
   const sunriseRemainingPhrase = formatDurationPhrase(schedule.sunriseRemainingMs, lang);
 
-  const handleSelectReflectionTab = (tab: ReflectionTab) => {
-    setManualSelection({ tab, slot: fiveMinSlot });
-  };
-
-  const handleCycleReflection = (delta: number) => {
-    if (reflectionTab === 'verse') {
-      setVerseOffset((v) => v + delta);
-    } else if (reflectionTab === 'hadith') {
-      setHadithOffset((v) => v + delta);
-    }
+  const handleCycleVerse = (delta: number) => {
+    setVerseOffset((v) => v + delta);
   };
 
   return (
@@ -222,11 +192,11 @@ export const ScreensaverHome: React.FC<ScreensaverHomeProps> = ({
 
             <div className="relative z-10 pt-3 tv:pt-2">
               <div className="flex items-baseline justify-center gap-1.5" dir="ltr">
-                <span className="text-6xl sm:text-7xl tv:text-[3.6rem] lg:text-[4.65rem] xl:text-[5.5rem] font-extrabold tracking-tight text-[#F6F2E7] tabular-nums leading-none drop-shadow-[0_2px_12px_rgba(0,0,0,0.5)]">
+                <span className="text-6xl sm:text-7xl tv:text-[3.15rem] lg:text-[4.05rem] xl:text-[4.75rem] font-extrabold tracking-tight text-[#F6F2E7] tabular-nums leading-none drop-shadow-[0_2px_12px_rgba(0,0,0,0.5)]">
                   {liveClock.main}
                 </span>
                 {liveClock.seconds && (
-                  <span className="text-xl sm:text-2xl tv:text-xl lg:text-2xl xl:text-3xl font-bold text-[#F3D478] tabular-nums">
+                  <span className="text-xl sm:text-2xl tv:text-lg lg:text-xl xl:text-2xl font-bold text-[#F3D478] tabular-nums">
                     :{liveClock.seconds}
                   </span>
                 )}
@@ -402,122 +372,50 @@ export const ScreensaverHome: React.FC<ScreensaverHomeProps> = ({
           </div>
         </div>
 
-        {/* Ornamental Verse / Hadith / Adhan Dua Card (7 cols) */}
+        {/* Dedicated "آية اليوم" Quran Verse Card (7 cols) */}
         <div className="tv:col-span-7 relative rounded-3xl border-2 border-[#F3D478] bg-gradient-to-b from-[#082E26]/95 to-[#051D18]/95 p-3.5 lg:p-5 flex flex-col justify-between shadow-[0_0_20px_rgba(243,212,120,0.22)] overflow-hidden min-h-0">
           <OrnamentalCorner className="w-6 h-6 lg:w-7 lg:h-7 absolute top-2 right-2 rotate-90 pointer-events-none" />
           <OrnamentalCorner className="w-6 h-6 lg:w-7 lg:h-7 absolute top-2 left-2 pointer-events-none" />
           <OrnamentalCorner className="w-6 h-6 lg:w-7 lg:h-7 absolute bottom-2 right-2 rotate-180 pointer-events-none" />
           <OrnamentalCorner className="w-6 h-6 lg:w-7 lg:h-7 absolute bottom-2 left-2 -rotate-90 pointer-events-none" />
 
-          {/* Header Tabs */}
-          <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 pb-1 shrink-0">
-            <div className="flex items-center gap-1.5 bg-[#041814]/70 p-1 rounded-xl border-2 border-[#F3D478]/85">
-              <button
-                type="button"
-                data-tv-focusable="true"
-                onClick={() => handleSelectReflectionTab('verse')}
-                className={`min-h-[34px] px-2.5 lg:px-3 py-1 rounded-lg border-2 text-xs lg:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                  reflectionTab === 'verse'
-                    ? 'border-[#FFF1B8] bg-gradient-to-l from-[#F3D478] to-[#C89B3C] text-[#051E19] shadow-[0_0_10px_rgba(243,212,120,0.35)]'
-                    : 'border-[#F3D478]/55 text-[#F6F2E7] hover:border-[#F3D478] hover:text-[#F8E4A0]'
-                }`}
-              >
-                {t.home.tabVerse}
-              </button>
-              <button
-                type="button"
-                data-tv-focusable="true"
-                onClick={() => handleSelectReflectionTab('hadith')}
-                className={`min-h-[34px] px-2.5 lg:px-3 py-1 rounded-lg border-2 text-xs lg:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                  reflectionTab === 'hadith'
-                    ? 'border-[#FFF1B8] bg-gradient-to-l from-[#F3D478] to-[#C89B3C] text-[#051E19] shadow-[0_0_10px_rgba(243,212,120,0.35)]'
-                    : 'border-[#F3D478]/55 text-[#F6F2E7] hover:border-[#F3D478] hover:text-[#F8E4A0]'
-                }`}
-              >
-                {t.home.tabHadith}
-              </button>
-              <button
-                type="button"
-                data-tv-focusable="true"
-                onClick={() => handleSelectReflectionTab('dua')}
-                className={`min-h-[34px] px-2.5 lg:px-3 py-1 rounded-lg border-2 text-xs lg:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                  reflectionTab === 'dua'
-                    ? 'border-[#FFF1B8] bg-gradient-to-l from-[#F3D478] to-[#C89B3C] text-[#051E19] shadow-[0_0_10px_rgba(243,212,120,0.35)]'
-                    : 'border-[#F3D478]/55 text-[#F6F2E7] hover:border-[#F3D478] hover:text-[#F8E4A0]'
-                }`}
-              >
-                {t.home.tabDua}
-              </button>
+          {/* Verse Header */}
+          <div className="relative z-10 flex items-center justify-between gap-2 pb-1 shrink-0">
+            <div className="inline-flex items-center gap-2 rounded-xl border-2 border-[#FFF1B8] bg-gradient-to-l from-[#F3D478] to-[#C89B3C] px-3.5 py-1.5 text-xs lg:text-sm font-bold text-[#051E19] shadow-[0_0_12px_rgba(243,212,120,0.35)]">
+              <BookOpen className="w-4 h-4 shrink-0" />
+              <span>{t.home.tabVerse}</span>
             </div>
 
-            <div className="flex items-center gap-2">
-              <span className="hidden sm:inline text-[11px] text-[#A8C0B8]">
-                {t.home.autoCycleHint}
-              </span>
-              {reflectionTab !== 'dua' && (
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    data-tv-focusable="true"
-                    onClick={() => handleCycleReflection(-1)}
-                    className="min-h-[34px] min-w-[34px] rounded-lg border-2 border-[#F3D478] bg-[#051E19]/85 text-[#F3D478] hover:border-[#FFF1B8] flex items-center justify-center cursor-pointer shadow-[0_0_10px_rgba(243,212,120,0.2)]"
-                    aria-label={t.home.prev}
-                  >
-                    {isRtl ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
-                  </button>
-                  <button
-                    type="button"
-                    data-tv-focusable="true"
-                    onClick={() => handleCycleReflection(1)}
-                    className="min-h-[34px] min-w-[34px] rounded-lg border-2 border-[#F3D478] bg-[#051E19]/85 text-[#F3D478] hover:border-[#FFF1B8] flex items-center justify-center cursor-pointer shadow-[0_0_10px_rgba(243,212,120,0.2)]"
-                    aria-label={t.home.next}
-                  >
-                    {isRtl ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-                  </button>
-                </div>
-              )}
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                data-tv-focusable="true"
+                onClick={() => handleCycleVerse(-1)}
+                className="min-h-[34px] min-w-[34px] rounded-lg border-2 border-[#F3D478] bg-[#051E19]/85 text-[#F3D478] hover:border-[#FFF1B8] flex items-center justify-center cursor-pointer shadow-[0_0_10px_rgba(243,212,120,0.2)]"
+                aria-label={t.home.prev}
+              >
+                {isRtl ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+              </button>
+              <button
+                type="button"
+                data-tv-focusable="true"
+                onClick={() => handleCycleVerse(1)}
+                className="min-h-[34px] min-w-[34px] rounded-lg border-2 border-[#F3D478] bg-[#051E19]/85 text-[#F3D478] hover:border-[#FFF1B8] flex items-center justify-center cursor-pointer shadow-[0_0_10px_rgba(243,212,120,0.2)]"
+                aria-label={t.home.next}
+              >
+                {isRtl ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+              </button>
             </div>
           </div>
 
-          {/* Content Body */}
+          {/* Quran Verse Body */}
           <div className="relative z-10 flex-1 flex flex-col items-center justify-center text-center px-3 py-1 min-h-0">
-            {reflectionTab === 'verse' && (
-              <>
-                <p className="font-amiri text-xl tv:text-xl lg:text-2xl xl:text-3xl text-[#F8E4A0] leading-snug" dir="rtl">
-                  ﴿ {activeVerse.text} ﴾
-                </p>
-                <div className="mt-1 text-xs text-[#B7C9C3]">
-                  ({activeVerse.reference})
-                </div>
-              </>
-            )}
-
-            {reflectionTab === 'hadith' && (
-              <>
-                <p className="font-amiri text-base tv:text-base lg:text-lg xl:text-xl text-[#F6F2E7] leading-snug max-w-2xl line-clamp-3" dir="rtl">
-                  «{activeHadith.text}»
-                </p>
-                <div className="mt-1 text-xs text-[#D4AF37]">
-                  {activeHadith.narratorAndSource}
-                </div>
-              </>
-            )}
-
-            {reflectionTab === 'dua' && (
-              <>
-                <p className="font-amiri text-base tv:text-base lg:text-lg xl:text-xl text-[#F8E4A0] leading-snug max-w-2xl line-clamp-2" dir="rtl">
-                  {ADHAN_DUA.mainDua}
-                </p>
-                {t.duaTranslated && (
-                  <p className="mt-1 text-xs text-[#D7E3DF] max-w-2xl line-clamp-2">
-                    {t.duaTranslated}
-                  </p>
-                )}
-                <div className="mt-1 text-[11px] text-[#B7C9C3]">
-                  {ADHAN_DUA.source}
-                </div>
-              </>
-            )}
+            <p className="font-amiri text-xl tv:text-xl lg:text-2xl xl:text-3xl text-[#F8E4A0] leading-snug" dir="rtl">
+              ﴿ {activeVerse.text} ﴾
+            </p>
+            <div className="mt-1.5 text-xs lg:text-sm font-medium text-[#B7C9C3]">
+              ({activeVerse.reference})
+            </div>
           </div>
         </div>
       </div>

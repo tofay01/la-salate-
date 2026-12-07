@@ -29,30 +29,16 @@ export const IslamicLatticePattern: React.FC<{ className?: string }> = ({ classN
 );
 
 export const MosqueBrandEmblem: React.FC<{ className?: string }> = ({ className = 'w-9 h-9' }) => (
-  <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
-    <path
-      d="M32 6C24 14 14 20 14 34V54H50V34C50 20 40 14 32 6Z"
-      stroke="url(#brand-gold)"
-      strokeWidth="2.2"
-      fill="rgba(212, 175, 55, 0.08)"
+  <div
+    className={`rounded-full overflow-hidden border-2 border-[#F3D478] bg-[#F7F6F0] shadow-[0_0_12px_rgba(243,212,120,0.32)] shrink-0 ${className}`}
+    aria-hidden="true"
+  >
+    <img
+      src="/assets/aistudio/89eaa2cc-f338-4c1f-b4a5-362bfa6146ac_cf46e49d.webp"
+      alt=""
+      className="w-full h-full object-cover scale-[1.12] select-none pointer-events-none"
     />
-    <path
-      d="M32 17C27 22 22 26 22 33V48H42V33C42 26 37 22 32 17Z"
-      stroke="url(#brand-gold)"
-      strokeWidth="1.8"
-    />
-    <path d="M10 54H54" stroke="url(#brand-gold)" strokeWidth="2.2" strokeLinecap="round" />
-    <path d="M18 54V36M46 54V36" stroke="url(#brand-gold)" strokeWidth="1.6" />
-    <path d="M32 3V8" stroke="url(#brand-gold)" strokeWidth="2" strokeLinecap="round" />
-    <circle cx="32" cy="3" r="1.5" fill="#F3D478" />
-    <defs>
-      <linearGradient id="brand-gold" x1="10" y1="6" x2="54" y2="54" gradientUnits="userSpaceOnUse">
-        <stop stopColor="#F8E4A0" />
-        <stop offset="0.5" stopColor="#D4AF37" />
-        <stop offset="1" stopColor="#9E7B27" />
-      </linearGradient>
-    </defs>
-  </svg>
+  </div>
 );
 
 export const MosqueSunsetArtwork: React.FC<{ className?: string }> = ({ className = '' }) => (

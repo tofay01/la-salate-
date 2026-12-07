@@ -131,12 +131,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-[#D4AF37]/15">
           <div className="rounded-2xl border-2 border-[#F3D478]/85 bg-[#051E19]/70 p-4 space-y-2.5">
             <div className="text-sm font-bold text-[#F6F2E7]">{t.madhabHeading}</div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
                 data-tv-focusable="true"
                 onClick={() => onUpdateSettings({ madhab: 'shafi' })}
-                className={`min-h-[44px] rounded-xl border-2 text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
+                className={`min-h-[44px] rounded-xl border-2 px-2 text-xs font-bold transition-colors cursor-pointer ${
                   settings.madhab === 'shafi'
                     ? 'border-[#FFF1B8] bg-[#D4AF37]/25 text-[#F8E4A0]'
                     : 'border-[#F3D478]/70 bg-[#082922] text-[#A8C0B8] hover:border-[#F3D478]'
@@ -147,8 +147,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 type="button"
                 data-tv-focusable="true"
+                onClick={() => onUpdateSettings({ madhab: 'maliki' })}
+                className={`min-h-[44px] rounded-xl border-2 px-2 text-xs font-bold transition-colors cursor-pointer ${
+                  settings.madhab === 'maliki'
+                    ? 'border-[#FFF1B8] bg-[#D4AF37]/25 text-[#F8E4A0]'
+                    : 'border-[#F3D478]/70 bg-[#082922] text-[#A8C0B8] hover:border-[#F3D478]'
+                }`}
+              >
+                {t.malikiLabel}
+              </button>
+              <button
+                type="button"
+                data-tv-focusable="true"
                 onClick={() => onUpdateSettings({ madhab: 'hanafi' })}
-                className={`min-h-[44px] rounded-xl border-2 text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
+                className={`min-h-[44px] rounded-xl border-2 px-2 text-xs font-bold transition-colors cursor-pointer ${
                   settings.madhab === 'hanafi'
                     ? 'border-[#FFF1B8] bg-[#D4AF37]/25 text-[#F8E4A0]'
                     : 'border-[#F3D478]/70 bg-[#082922] text-[#A8C0B8] hover:border-[#F3D478]'

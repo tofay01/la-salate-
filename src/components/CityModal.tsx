@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Compass, MapPin, Navigation, Search, X } from 'lucide-react';
-import { CITIES } from '../data/cities';
+import { CITIES, resolveCityFromCoords } from '../data/cities';
 import { getCityDisplayName, TRANSLATIONS } from '../i18n/translations';
 import { CalculationMethodId, CityOption, ResolvedLanguage } from '../types';
 
@@ -59,41 +59,8 @@ export const CityModal: React.FC<CityModalProps> = ({
       (pos) => {
         const lat = Math.round(pos.coords.latitude * 10000) / 10000;
         const lng = Math.round(pos.coords.longitude * 10000) / 10000;
-
-        let nearest: CityOption | null = null;
-        let minDist = Infinity;
-        for (const c of CITIES) {
-          const d = Math.hypot(c.latitude - lat, c.longitude - lng);
-          if (d < minDist) {
-            minDist = d;
-            nearest = c;
-          }
-        }
-
-        if (nearest && minDist < 0.45) {
-          onSelectCity(
-            {
-              ...nearest,
-              latitude: lat,
-              longitude: lng,
-              isCustomGps: true,
-            },
-            nearest.defaultMethod
-          );
-        } else {
-          onSelectCity(
-            {
-              id: `gps-${lat}-${lng}`,
-              nameAr: 'موقعي الحالي (GPS)',
-              countryAr: `${lat.toFixed(2)}° , ${lng.toFixed(2)}°`,
-              latitude: lat,
-              longitude: lng,
-              defaultMethod: nearest?.defaultMethod ?? 'MuslimWorldLeague',
-              isCustomGps: true,
-            },
-            nearest?.defaultMethod
-          );
-        }
+        const resolvedCity = resolveCityFromCoords(lat, lng);
+        onSelectCity(resolvedCity, resolvedCity.defaultMethod);
         setGpsLoading(false);
         onClose();
       },

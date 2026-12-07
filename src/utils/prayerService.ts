@@ -35,6 +35,9 @@ function getAdhanParams(methodId: CalculationMethodId, madhabId: MadhabId): Calc
     case 'MuslimWorldLeague':
       params = CalculationMethod.MuslimWorldLeague();
       break;
+    case 'UOIF':
+      params = new CalculationParameters('Other', 12, 12);
+      break;
     case 'Egyptian':
       params = CalculationMethod.Egyptian();
       break;

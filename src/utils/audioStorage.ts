@@ -233,3 +233,65 @@ export class AdhanAudioController {
     }
   }
 }
+
+let activeDuaTimer: number | null = null;
+
+export function stopAdhanDua(): void {
+  if (activeDuaTimer !== null) {
+    clearTimeout(activeDuaTimer);
+    activeDuaTimer = null;
+  }
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // Ignore synthesis cancel failures on TV browsers
+    }
+  }
+}
+
+export function speakAdhanDua(text: string, volume: number, onDone?: () => void): void {
+  stopAdhanDua();
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    onDone?.();
+    return;
+  }
+
+  try {
+    const synth = window.speechSynthesis;
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'ar-SA';
+    utterance.rate = 0.86;
+    utterance.pitch = 1.0;
+    utterance.volume = Math.max(0.1, Math.min(1, volume));
+
+    const voices = synth.getVoices();
+    const arabicVoice =
+      voices.find((v) => v.lang.toLowerCase().startsWith('ar-sa')) ||
+      voices.find((v) => v.lang.toLowerCase().startsWith('ar'));
+    if (arabicVoice) {
+      utterance.voice = arabicVoice;
+    }
+
+    let finished = false;
+    const finishOnce = () => {
+      if (finished) return;
+      finished = true;
+      if (activeDuaTimer !== null) {
+        clearTimeout(activeDuaTimer);
+        activeDuaTimer = null;
+      }
+      onDone?.();
+    };
+
+    utterance.onend = finishOnce;
+    utterance.onerror = finishOnce;
+
+    // Fallback safety timer in case browser speech engine does not fire onend
+    activeDuaTimer = window.setTimeout(finishOnce, 22000);
+
+    synth.speak(utterance);
+  } catch {
+    onDone?.();
+  }
+}

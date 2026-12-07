@@ -44,6 +44,8 @@ const CITY_LOCALE_MAP: Record<string, { en: [string, string]; fr: [string, strin
   jakarta: { en: ['Jakarta', 'Indonesia'], fr: ['Jakarta', 'Indonésie'] },
   london: { en: ['London', 'United Kingdom'], fr: ['Londres', 'Royaume-Uni'] },
   paris: { en: ['Paris', 'France'], fr: ['Paris', 'France'] },
+  lyon: { en: ['Lyon', 'France'], fr: ['Lyon', 'France'] },
+  marseille: { en: ['Marseille', 'France'], fr: ['Marseille', 'France'] },
   berlin: { en: ['Berlin', 'Germany'], fr: ['Berlin', 'Allemagne'] },
   newyork: { en: ['New York', 'United States'], fr: ['New York', 'États-Unis'] },
 };
@@ -96,6 +98,8 @@ export interface TranslationPack {
   quranBtn: string;
   quranQuickPlay: string;
   quranQuickPause: string;
+  gpsBtn: string;
+  gpsDetecting: string;
   nav: {
     home: string;
     qibla: string;
@@ -142,6 +146,7 @@ export interface TranslationPack {
     adhanNow: (name: string) => string;
     playingCustom: string;
     playingChime: string;
+    playingDua: string;
     muted: string;
     duaTitle: string;
     stopButton: string;
@@ -209,6 +214,7 @@ export interface TranslationPack {
     methodHeading: string;
     madhabHeading: string;
     shafiLabel: string;
+    malikiLabel: string;
     hanafiLabel: string;
     clockHeading: string;
     format24: string;
@@ -277,6 +283,10 @@ export interface TranslationPack {
     developerName: string;
     dedicationText: string;
   };
+  ticker: {
+    hadithTag: string;
+    duaTag: string;
+  };
   methods: Record<CalculationMethodId, { name: string; desc: string }>;
   duaTranslated?: string;
 }
@@ -292,6 +302,8 @@ const AR_PACK: TranslationPack = {
   quranBtn: 'القرآن الكريم',
   quranQuickPlay: 'تشغيل القرآن',
   quranQuickPause: 'إيقاف القرآن',
+  gpsBtn: 'GPS',
+  gpsDetecting: 'تحديد الموقع...',
   nav: {
     home: 'الرئيسية',
     qibla: 'القبلة',
@@ -346,6 +358,7 @@ const AR_PACK: TranslationPack = {
     adhanNow: (name) => `حان الآن موعد أذان ${name}`,
     playingCustom: 'جاري تشغيل ملف الأذان المضاف من جهازك',
     playingChime: 'جاري تشغيل نغمة التنبيه الافتراضية',
+    playingDua: 'جاري قراءة دعاء ما بعد الأذان تلقائياً',
     muted: 'التنبيه الصوتي مكتوم',
     duaTitle: 'دعاء بعد الأذان',
     stopButton: 'إيقاف الأذان والعودة للشاشة',
@@ -412,8 +425,9 @@ const AR_PACK: TranslationPack = {
     languageFr: 'Français',
     methodHeading: 'طريقة حساب مواقيت الصلاة',
     madhabHeading: 'مذهب حساب صلاة العصر',
-    shafiLabel: 'الجمهور (الشافعي)',
-    hanafiLabel: 'المذهب الحنفي',
+    shafiLabel: 'الشافعي والحنبلي',
+    malikiLabel: 'المالكي',
+    hanafiLabel: 'الحنفي',
     clockHeading: 'تنسيق الساعة',
     format24: '24 ساعة',
     format12: '12 ساعة (ص/م)',
@@ -481,9 +495,17 @@ const AR_PACK: TranslationPack = {
     developerName: 'Tataiat Abdellatif',
     dedicationText: 'قمت ببناء هذا التطبيق اهداءا الى روح امي وأبي رحمهما الله صدقة جارية',
   },
+  ticker: {
+    hadithTag: 'حديث نبوي',
+    duaTag: 'دعاء',
+  },
   methods: {
     UmmAlQura: { name: 'أم القرى (مكة المكرمة)', desc: 'المعتمد في المملكة العربية السعودية' },
     MuslimWorldLeague: { name: 'رابطة العالم الإسلامي', desc: 'أوروبا وبلاد الشام والمغرب العربي' },
+    UOIF: {
+      name: 'اتحاد المنظمات الإسلامية في فرنسا (UOIF / Musulmans de France)',
+      desc: 'المعتمد في فرنسا (زاوية الفجر والعشاء 12°)',
+    },
     Egyptian: { name: 'الهيئة المصرية العامة للمساحة', desc: 'مصر والسودان وأفريقيا' },
     Dubai: { name: 'الإمارات العربية المتحدة (دبي)', desc: 'دائرة الشؤون الإسلامية بدبي' },
     Qatar: { name: 'قطر (التقويم القطري)', desc: 'وزارة الأوقاف القطرية' },
@@ -506,6 +528,8 @@ const EN_PACK: TranslationPack = {
   quranBtn: 'Holy Quran',
   quranQuickPlay: 'Play Quran',
   quranQuickPause: 'Pause Quran',
+  gpsBtn: 'GPS',
+  gpsDetecting: 'Locating...',
   nav: {
     home: 'Home',
     qibla: 'Qibla',
@@ -560,6 +584,7 @@ const EN_PACK: TranslationPack = {
     adhanNow: (name) => `Time for ${name} Adhan`,
     playingCustom: 'Playing your custom device Adhan audio',
     playingChime: 'Playing built-in Adhan chime',
+    playingDua: 'Now reciting the post-Adhan Dua automatically',
     muted: 'Audio alert is muted',
     duaTitle: 'Dua After Adhan',
     stopButton: 'Stop Adhan & Return',
@@ -626,7 +651,8 @@ const EN_PACK: TranslationPack = {
     languageFr: 'Français',
     methodHeading: 'Calculation Method',
     madhabHeading: 'Asr Juristic Method',
-    shafiLabel: 'Standard (Shafi)',
+    shafiLabel: 'Shafi / Hanbali',
+    malikiLabel: 'Maliki',
     hanafiLabel: 'Hanafi',
     clockHeading: 'Clock Format',
     format24: '24-Hour',
@@ -696,9 +722,17 @@ const EN_PACK: TranslationPack = {
     dedicationText:
       'I built this application as a continuous charity (Sadaqah Jariyah) dedicated to the souls of my beloved mother and father, may Allah have mercy on them.',
   },
+  ticker: {
+    hadithTag: 'Prophetic Hadith',
+    duaTag: 'Supplication',
+  },
   methods: {
     UmmAlQura: { name: 'Umm Al-Qura (Makkah)', desc: 'Saudi Arabia standard' },
     MuslimWorldLeague: { name: 'Muslim World League', desc: 'Europe, Levant & North Africa' },
+    UOIF: {
+      name: 'UOIF / Musulmans de France',
+      desc: 'Official France standard (12° Fajr / 12° Isha)',
+    },
     Egyptian: { name: 'Egyptian General Authority', desc: 'Egypt, Sudan & Africa' },
     Dubai: { name: 'UAE (Dubai)', desc: 'Dubai Islamic Affairs' },
     Qatar: { name: 'Qatar', desc: 'Qatar Awqaf' },
@@ -723,6 +757,8 @@ const FR_PACK: TranslationPack = {
   quranBtn: 'Saint Coran',
   quranQuickPlay: 'Écouter le Coran',
   quranQuickPause: 'Mettre en pause',
+  gpsBtn: 'GPS',
+  gpsDetecting: 'Localisation...',
   nav: {
     home: 'Accueil',
     qibla: 'Qibla',
@@ -777,6 +813,7 @@ const FR_PACK: TranslationPack = {
     adhanNow: (name) => `C’est l’heure de l’Adhan : ${name}`,
     playingCustom: 'Lecture de votre fichier Adhan enregistré',
     playingChime: 'Lecture de la sonnerie intégrée',
+    playingDua: 'Lecture automatique de la Doua après l’Adhan',
     muted: 'Le son est coupé',
     duaTitle: 'Doua après l’Adhan',
     stopButton: 'Arrêter et revenir',
@@ -843,7 +880,8 @@ const FR_PACK: TranslationPack = {
     languageFr: 'Français',
     methodHeading: 'Méthode de calcul',
     madhabHeading: 'École juridique pour l’Asr',
-    shafiLabel: 'Standard (Chafiite)',
+    shafiLabel: 'Chafiite / Hanbalite',
+    malikiLabel: 'Malikite',
     hanafiLabel: 'Hanafite',
     clockHeading: 'Format de l’horloge',
     format24: '24 heures',
@@ -913,9 +951,17 @@ const FR_PACK: TranslationPack = {
     dedicationText:
       'J’ai développé cette application en hommage aux âmes de ma mère et de mon père (Sadaqah Jariyah), qu’Allah leur fasse miséricorde.',
   },
+  ticker: {
+    hadithTag: 'Hadith prophétique',
+    duaTag: 'Invocation',
+  },
   methods: {
     UmmAlQura: { name: 'Umm Al-Qura (La Mecque)', desc: 'Arabie Saoudite' },
     MuslimWorldLeague: { name: 'Ligue Islamique Mondiale', desc: 'Europe, Levant et Maghreb' },
+    UOIF: {
+      name: 'UOIF / Musulmans de France',
+      desc: 'Référence en France (Fajr 12° / Isha 12°)',
+    },
     Egyptian: { name: 'Autorité Égyptienne', desc: 'Égypte, Soudan et Afrique' },
     Dubai: { name: 'Émirats (Dubaï)', desc: 'Affaires islamiques de Dubaï' },
     Qatar: { name: 'Qatar', desc: 'Calendrier du Qatar' },
