@@ -238,6 +238,18 @@ export interface TranslationPack {
     quranAutoPlayOn: string;
     quranAutoPlayOff: string;
     quranAutoPlayHint: string;
+    tickerStyleHeading: string;
+    tickerFontLabel: string;
+    tickerSizeLabel: string;
+    tickerSizeSm: string;
+    tickerSizeMd: string;
+    tickerSizeLg: string;
+    tickerSizeXl: string;
+    tickerTextColorLabel: string;
+    tickerBgColorLabel: string;
+    tickerCustomColor: string;
+    tickerResetBtn: string;
+    tickerPreviewSample: string;
   };
   quran: {
     modalTitle: string;
@@ -450,6 +462,18 @@ const AR_PACK: TranslationPack = {
     quranAutoPlayOn: 'تلاوة القرآن مع شاشة التوقف: مفعّل',
     quranAutoPlayOff: 'تلاوة القرآن مع شاشة التوقف: متوقف',
     quranAutoPlayHint: 'يبدأ الاستماع للقرآن تلقائياً عند تفعيل شاشة التوقف',
+    tickerStyleHeading: 'تخصيص الشريط السفلي (الأدعية والأحاديث)',
+    tickerFontLabel: 'نوع الخط العربي',
+    tickerSizeLabel: 'حجم الخط',
+    tickerSizeSm: 'صغير',
+    tickerSizeMd: 'متوسط',
+    tickerSizeLg: 'كبير',
+    tickerSizeXl: 'كبير جداً',
+    tickerTextColorLabel: 'لون الخط',
+    tickerBgColorLabel: 'لون الخلفية',
+    tickerCustomColor: 'لون مخصص',
+    tickerResetBtn: 'استعادة الافتراضي',
+    tickerPreviewSample: 'أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ — سُبْحَانَ اللَّهِ وَبِحَمْدِهِ',
   },
   quran: {
     modalTitle: 'الاستماع إلى القرآن الكريم',
@@ -676,6 +700,18 @@ const EN_PACK: TranslationPack = {
     quranAutoPlayOn: 'Quran on Screensaver: On',
     quranAutoPlayOff: 'Quran on Screensaver: Off',
     quranAutoPlayHint: 'Automatically recites Quran when screensaver activates',
+    tickerStyleHeading: 'Bottom Ticker Customization (Ad\'iyah & Hadiths)',
+    tickerFontLabel: 'Arabic Font Style',
+    tickerSizeLabel: 'Font Size',
+    tickerSizeSm: 'Small',
+    tickerSizeMd: 'Medium',
+    tickerSizeLg: 'Large',
+    tickerSizeXl: 'Extra Large',
+    tickerTextColorLabel: 'Font Color',
+    tickerBgColorLabel: 'Background Color',
+    tickerCustomColor: 'Custom',
+    tickerResetBtn: 'Reset Defaults',
+    tickerPreviewSample: 'أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ — سُبْحَانَ اللَّهِ وَبِحَمْدِهِ',
   },
   quran: {
     modalTitle: 'Listen to the Holy Quran',
@@ -905,6 +941,18 @@ const FR_PACK: TranslationPack = {
     quranAutoPlayOn: 'Coran sur écran de veille : Activé',
     quranAutoPlayOff: 'Coran sur écran de veille : Désactivé',
     quranAutoPlayHint: 'Lance la récitation automatiquement en mode veille',
+    tickerStyleHeading: 'Personnalisation du bandeau inférieur',
+    tickerFontLabel: 'Police arabe',
+    tickerSizeLabel: 'Taille du texte',
+    tickerSizeSm: 'Petit',
+    tickerSizeMd: 'Moyen',
+    tickerSizeLg: 'Grand',
+    tickerSizeXl: 'Très grand',
+    tickerTextColorLabel: 'Couleur du texte',
+    tickerBgColorLabel: 'Couleur d’arrière-plan',
+    tickerCustomColor: 'Personnalisé',
+    tickerResetBtn: 'Réinitialiser',
+    tickerPreviewSample: 'أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ — سُبْحَانَ اللَّهِ وَبِحَمْدِهِ',
   },
   quran: {
     modalTitle: 'Écouter le Saint Coran',

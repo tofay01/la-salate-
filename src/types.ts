@@ -66,6 +66,15 @@ export interface PrayerAlertSettings {
   isha: boolean;
 }
 
+export type TickerFontId =
+  | 'Amiri'
+  | 'Cairo'
+  | 'Noto Naskh Arabic'
+  | 'Tajawal'
+  | 'Aref Ruqaa';
+
+export type TickerFontSizeId = 'sm' | 'md' | 'lg' | 'xl';
+
 export interface AppSettings {
   city: CityOption;
   citySelectionMode: 'auto' | 'manual';
@@ -87,6 +96,10 @@ export interface AppSettings {
   quranReciterId: string;
   quranSurahNumber: number;
   quranVolume: number;
+  tickerFontFamily: TickerFontId;
+  tickerFontSize: TickerFontSizeId;
+  tickerTextColor: string;
+  tickerBgColor: string;
 }
 
 export type AudioSlot = 'regular' | 'fajr' | 'quran';

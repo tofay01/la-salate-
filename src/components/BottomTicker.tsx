@@ -47,7 +47,7 @@ export const BottomTicker: React.FC<BottomTickerProps> = ({ lang }) => {
           dir="rtl"
         >
           <span
-            className={`px-2 py-0.5 rounded-md border text-[11px] font-bold ${
+            className={`px-2 py-0.5 rounded-md border text-[11px] font-bold shrink-0 ${
               item.kind === 'dua'
                 ? 'border-[#F3D478] bg-[#D4AF37]/25 text-[#FFF1B8]'
                 : 'border-[#F3D478]/80 bg-[#0A352C] text-[#F3D478]'
@@ -56,13 +56,13 @@ export const BottomTicker: React.FC<BottomTickerProps> = ({ lang }) => {
             {item.kind === 'dua' ? t.duaTag : t.hadithTag}
           </span>
 
-          <span className="font-amiri text-sm sm:text-base text-[#F6F2E7]">
+          <span className="ticker-bar-text leading-snug">
             {item.kind === 'hadith' ? `«${item.text}»` : item.text}
           </span>
 
-          <span className="text-[11px] sm:text-xs text-[#D4AF37]/90">({item.source})</span>
+          <span className="text-[11px] sm:text-xs text-[#D4AF37]/90 shrink-0">({item.source})</span>
 
-          <span className="text-[#F3D478] px-2" aria-hidden="true">
+          <span className="text-[#F3D478] px-2 shrink-0" aria-hidden="true">
             ✦
           </span>
         </div>
@@ -72,10 +72,10 @@ export const BottomTicker: React.FC<BottomTickerProps> = ({ lang }) => {
 
   return (
     <div
-      className="fixed bottom-16 left-0 right-0 z-20 tv:static tv:z-20 shrink-0 w-full border-t-2 border-[#F3D478] bg-[#041914]/95 backdrop-blur-md shadow-[0_-4px_20px_rgba(243,212,120,0.18)]"
+      className="fixed bottom-16 left-0 right-0 z-20 tv:static tv:z-20 shrink-0 w-full border-t-2 border-[#F3D478] ticker-bar-surface backdrop-blur-md shadow-[0_-4px_20px_rgba(243,212,120,0.18)]"
       aria-label={`${t.duaTag} & ${t.hadithTag}`}
     >
-      <div className="islamic-ticker-viewport overflow-hidden w-full h-9 sm:h-10 flex items-center" dir="ltr">
+      <div className="islamic-ticker-viewport overflow-hidden w-full min-h-[38px] sm:min-h-[42px] py-1 flex items-center" dir="ltr">
         <div className="islamic-ticker-track">
           {renderGroup('a')}
           {renderGroup('b')}

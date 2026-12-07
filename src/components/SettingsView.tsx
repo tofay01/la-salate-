@@ -6,11 +6,21 @@ import {
   Maximize2,
   Minimize2,
   Monitor,
+  Palette,
+  RotateCcw,
   SlidersHorizontal,
+  Type,
 } from 'lucide-react';
 import { CALCULATION_METHOD_LABELS } from '../data/cities';
 import { getCityDisplayName, TRANSLATIONS } from '../i18n/translations';
-import { AppLanguage, AppSettings, CalculationMethodId, ResolvedLanguage } from '../types';
+import {
+  AppLanguage,
+  AppSettings,
+  CalculationMethodId,
+  ResolvedLanguage,
+  TickerFontId,
+  TickerFontSizeId,
+} from '../types';
 
 interface SettingsViewProps {
   lang: ResolvedLanguage;
@@ -330,6 +340,200 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
             <div className="text-xs opacity-85 mt-0.5">{t.oledHint}</div>
           </button>
+        </div>
+      </div>
+
+      {/* Bottom Ticker Customization: Arabic Font, Font Size, Text Color & Background */}
+      <div className="rounded-3xl border-2 border-[#F3D478] bg-[#072720]/85 backdrop-blur-md p-5 sm:p-7 space-y-5 shadow-[0_0_20px_rgba(243,212,120,0.18)]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#D4AF37]/15 pb-3">
+          <div className="flex items-center gap-2.5">
+            <Type className="w-5 h-5 text-[#D4AF37]" />
+            <h3 className="text-lg font-bold text-[#F6F2E7]">{t.tickerStyleHeading}</h3>
+          </div>
+
+          <button
+            type="button"
+            data-tv-focusable="true"
+            onClick={() =>
+              onUpdateSettings({
+                tickerFontFamily: 'Amiri',
+                tickerFontSize: 'md',
+                tickerTextColor: '#F6F2E7',
+                tickerBgColor: '#041914',
+              })
+            }
+            className="min-h-[38px] px-3.5 py-1.5 rounded-xl border-2 border-[#F3D478] bg-[#051E19]/80 text-xs font-bold text-[#F3D478] hover:border-[#FFF1B8] flex items-center gap-1.5 cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>{t.tickerResetBtn}</span>
+          </button>
+        </div>
+
+        {/* Live Preview Bar */}
+        <div className="rounded-2xl border-2 border-[#F3D478] ticker-bar-surface px-4 py-2.5 overflow-hidden text-center shadow-inner">
+          <p className="ticker-bar-text truncate" dir="rtl">
+            {t.tickerPreviewSample}
+          </p>
+        </div>
+
+        {/* Arabic Font Selector */}
+        <div className="space-y-2.5">
+          <div className="text-sm font-bold text-[#F6F2E7]">{t.tickerFontLabel}</div>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+            {(
+              [
+                { id: 'Amiri', labelAr: 'النسخ الأميري', labelEn: 'Amiri', sampleCls: 'font-sample-amiri' },
+                { id: 'Cairo', labelAr: 'القاهرة', labelEn: 'Cairo', sampleCls: 'font-sample-cairo' },
+                { id: 'Noto Naskh Arabic', labelAr: 'نسخ نوتو', labelEn: 'Noto Naskh', sampleCls: 'font-sample-noto' },
+                { id: 'Tajawal', labelAr: 'تجوّل', labelEn: 'Tajawal', sampleCls: 'font-sample-tajawal' },
+                { id: 'Aref Ruqaa', labelAr: 'الرقعة', labelEn: 'Aref Ruqaa', sampleCls: 'font-sample-ruqaa' },
+              ] as { id: TickerFontId; labelAr: string; labelEn: string; sampleCls: string }[]
+            ).map((font) => {
+              const selected = settings.tickerFontFamily === font.id;
+              return (
+                <button
+                  key={font.id}
+                  type="button"
+                  data-tv-focusable="true"
+                  onClick={() => onUpdateSettings({ tickerFontFamily: font.id })}
+                  className={`min-h-[54px] rounded-xl border-2 px-3 py-2 flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer ${
+                    selected
+                      ? 'border-[#FFF1B8] bg-[#D4AF37]/25 text-[#F8E4A0] shadow-[0_0_12px_rgba(243,212,120,0.28)]'
+                      : 'border-[#F3D478]/75 bg-[#051E19]/75 text-[#F6F2E7] hover:border-[#FFF1B8]'
+                  }`}
+                >
+                  <span className={`text-base font-bold ${font.sampleCls}`}>{font.labelAr}</span>
+                  <span className="text-[11px] text-[#A8C0B8]">{font.labelEn}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Font Size Selector */}
+        <div className="space-y-2.5">
+          <div className="text-sm font-bold text-[#F6F2E7]">{t.tickerSizeLabel}</div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            {(
+              [
+                { id: 'sm', label: t.tickerSizeSm, px: '14px' },
+                { id: 'md', label: t.tickerSizeMd, px: '17px' },
+                { id: 'lg', label: t.tickerSizeLg, px: '20px' },
+                { id: 'xl', label: t.tickerSizeXl, px: '24px' },
+              ] as { id: TickerFontSizeId; label: string; px: string }[]
+            ).map((sz) => {
+              const selected = settings.tickerFontSize === sz.id;
+              return (
+                <button
+                  key={sz.id}
+                  type="button"
+                  data-tv-focusable="true"
+                  onClick={() => onUpdateSettings({ tickerFontSize: sz.id })}
+                  className={`min-h-[46px] rounded-xl border-2 px-3 py-2 flex items-center justify-between gap-2 text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                    selected
+                      ? 'border-[#FFF1B8] bg-[#D4AF37]/25 text-[#F8E4A0] shadow-[0_0_12px_rgba(243,212,120,0.28)]'
+                      : 'border-[#F3D478]/75 bg-[#051E19]/75 text-[#B7C9C3] hover:border-[#FFF1B8]'
+                  }`}
+                >
+                  <span>{sz.label}</span>
+                  <span className="text-[11px] opacity-80 tabular-nums" dir="ltr">{sz.px}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Font Color & Background Color Pickers */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+          {/* Font Color */}
+          <div className="rounded-2xl border-2 border-[#F3D478]/85 bg-[#051E19]/70 p-4 space-y-3">
+            <div className="text-sm font-bold text-[#F6F2E7] flex items-center gap-2">
+              <Palette className="w-4 h-4 text-[#D4AF37]" />
+              <span>{t.tickerTextColorLabel}</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              {[
+                { hex: '#F6F2E7', cls: 'bg-[#F6F2E7]' },
+                { hex: '#F8E4A0', cls: 'bg-[#F8E4A0]' },
+                { hex: '#FFFFFF', cls: 'bg-[#FFFFFF]' },
+                { hex: '#A7F3D0', cls: 'bg-[#A7F3D0]' },
+                { hex: '#FDE047', cls: 'bg-[#FDE047]' },
+                { hex: '#BAE6FD', cls: 'bg-[#BAE6FD]' },
+              ].map((sw) => {
+                const selected = settings.tickerTextColor.toUpperCase() === sw.hex;
+                return (
+                  <button
+                    key={sw.hex}
+                    type="button"
+                    data-tv-focusable="true"
+                    onClick={() => onUpdateSettings({ tickerTextColor: sw.hex })}
+                    aria-label={sw.hex}
+                    className={`w-9 h-9 rounded-full border-2 cursor-pointer transition-transform ${sw.cls} ${
+                      selected
+                        ? 'border-[#FFF1B8] ring-2 ring-[#F3D478] scale-110'
+                        : 'border-[#F3D478]/60 hover:scale-105'
+                    }`}
+                  />
+                );
+              })}
+
+              <label className="min-h-[38px] px-3 rounded-xl border-2 border-[#F3D478] bg-[#082922] text-xs font-bold text-[#F8E4A0] flex items-center gap-2 cursor-pointer hover:border-[#FFF1B8]">
+                <input
+                  type="color"
+                  value={settings.tickerTextColor}
+                  onChange={(e) => onUpdateSettings({ tickerTextColor: e.target.value })}
+                  className="w-6 h-6 rounded border-0 bg-transparent cursor-pointer p-0"
+                  aria-label={t.tickerTextColorLabel}
+                />
+                <span>{t.tickerCustomColor}</span>
+              </label>
+            </div>
+          </div>
+
+          {/* Background Color */}
+          <div className="rounded-2xl border-2 border-[#F3D478]/85 bg-[#051E19]/70 p-4 space-y-3">
+            <div className="text-sm font-bold text-[#F6F2E7] flex items-center gap-2">
+              <Palette className="w-4 h-4 text-[#D4AF37]" />
+              <span>{t.tickerBgColorLabel}</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              {[
+                { hex: '#041914', cls: 'bg-[#041914]' },
+                { hex: '#083328', cls: 'bg-[#083328]' },
+                { hex: '#0B0F0E', cls: 'bg-[#0B0F0E]' },
+                { hex: '#241A08', cls: 'bg-[#241A08]' },
+                { hex: '#0D1E36', cls: 'bg-[#0D1E36]' },
+                { hex: '#2D0C16', cls: 'bg-[#2D0C16]' },
+              ].map((sw) => {
+                const selected = settings.tickerBgColor.toUpperCase() === sw.hex;
+                return (
+                  <button
+                    key={sw.hex}
+                    type="button"
+                    data-tv-focusable="true"
+                    onClick={() => onUpdateSettings({ tickerBgColor: sw.hex })}
+                    aria-label={sw.hex}
+                    className={`w-9 h-9 rounded-full border-2 cursor-pointer transition-transform ${sw.cls} ${
+                      selected
+                        ? 'border-[#FFF1B8] ring-2 ring-[#F3D478] scale-110'
+                        : 'border-[#F3D478]/60 hover:scale-105'
+                    }`}
+                  />
+                );
+              })}
+
+              <label className="min-h-[38px] px-3 rounded-xl border-2 border-[#F3D478] bg-[#082922] text-xs font-bold text-[#F8E4A0] flex items-center gap-2 cursor-pointer hover:border-[#FFF1B8]">
+                <input
+                  type="color"
+                  value={settings.tickerBgColor}
+                  onChange={(e) => onUpdateSettings({ tickerBgColor: e.target.value })}
+                  className="w-6 h-6 rounded border-0 bg-transparent cursor-pointer p-0"
+                  aria-label={t.tickerBgColorLabel}
+                />
+                <span>{t.tickerCustomColor}</span>
+              </label>
+            </div>
+          </div>
         </div>
       </div>
     </div>

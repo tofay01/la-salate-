@@ -97,6 +97,36 @@
   animation-play-state: paused;
 }
 
+.ticker-bar-surface {
+  background-color: var(--ticker-bg, #041914);
+}
+
+.ticker-bar-text {
+  font-family: var(--ticker-font, 'Amiri', Georgia, serif);
+  font-size: var(--ticker-size, 17px);
+  color: var(--ticker-color, #F6F2E7);
+}
+
+.font-sample-amiri {
+  font-family: 'Amiri', Georgia, serif;
+}
+
+.font-sample-cairo {
+  font-family: 'Cairo', system-ui, sans-serif;
+}
+
+.font-sample-noto {
+  font-family: 'Noto Naskh Arabic', serif;
+}
+
+.font-sample-tajawal {
+  font-family: 'Tajawal', sans-serif;
+}
+
+.font-sample-ruqaa {
+  font-family: 'Aref Ruqaa', serif;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .oled-shift-active {
     animation: none;

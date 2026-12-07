@@ -80,6 +80,10 @@ const DEFAULT_SETTINGS: AppSettings = {
   quranReciterId: 'alafasy',
   quranSurahNumber: 1,
   quranVolume: 0.65,
+  tickerFontFamily: 'Amiri',
+  tickerFontSize: 'md',
+  tickerTextColor: '#F6F2E7',
+  tickerBgColor: '#041914',
 };
 
 function loadSavedSettings(): AppSettings {
@@ -96,6 +100,10 @@ function loadSavedSettings(): AppSettings {
       quranReciterId: parsed.quranReciterId || 'alafasy',
       quranSurahNumber: parsed.quranSurahNumber || 1,
       quranVolume: typeof parsed.quranVolume === 'number' ? parsed.quranVolume : 0.65,
+      tickerFontFamily: parsed.tickerFontFamily || 'Amiri',
+      tickerFontSize: parsed.tickerFontSize || 'md',
+      tickerTextColor: parsed.tickerTextColor || '#F6F2E7',
+      tickerBgColor: parsed.tickerBgColor || '#041914',
       alerts: {
         ...DEFAULT_SETTINGS.alerts,
         ...(parsed.alerts || {}),
@@ -170,6 +178,26 @@ export default function App() {
     document.documentElement.dir = resolvedLang === 'ar' ? 'rtl' : 'ltr';
     document.title = t.appTitle;
   }, [resolvedLang, t.appTitle]);
+
+  // Sync Bottom Ticker CSS variables (Arabic font, size, text color, background color)
+  useEffect(() => {
+    const root = document.documentElement;
+    const sizeMap = {
+      sm: '14px',
+      md: '17px',
+      lg: '20px',
+      xl: '24px',
+    };
+    root.style.setProperty('--ticker-font', `'${settings.tickerFontFamily}', 'Amiri', serif`);
+    root.style.setProperty('--ticker-size', sizeMap[settings.tickerFontSize] || '17px');
+    root.style.setProperty('--ticker-color', settings.tickerTextColor || '#F6F2E7');
+    root.style.setProperty('--ticker-bg', settings.tickerBgColor || '#041914');
+  }, [
+    settings.tickerFontFamily,
+    settings.tickerFontSize,
+    settings.tickerTextColor,
+    settings.tickerBgColor,
+  ]);
 
   const navItems: { id: NavTabId; label: string; icon: React.ComponentType<{ className?: string }> }[] =
     useMemo(
