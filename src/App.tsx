@@ -18,7 +18,7 @@ import { AboutView } from './components/AboutView';
 import { AdhanOverlay } from './components/AdhanOverlay';
 import { BottomTicker } from './components/BottomTicker';
 import { CityModal } from './components/CityModal';
-import { MosqueBrandEmblem } from './components/IslamicArtwork';
+import { BasmalaPlaque, MosqueBrandEmblem } from './components/IslamicArtwork';
 import { NotificationsView } from './components/NotificationsView';
 import { QiblaView } from './components/QiblaView';
 import { QuranModal } from './components/QuranModal';
@@ -135,7 +135,7 @@ export default function App() {
     isOpen: boolean;
     prayerKey: PrayerKey;
     prayerName: string;
-    audioSource: 'custom' | 'chime' | 'silent';
+    audioSource: 'custom' | 'builtin-fajr' | 'builtin-regular' | 'chime' | 'silent';
     isDuaStage: boolean;
   }>({
     isOpen: false,
@@ -516,17 +516,21 @@ export default function App() {
       stopAdhanDua();
       setPreviewPlayingSlot(null);
 
-      let source: 'custom' | 'chime' | 'silent' = 'silent';
+      let source: 'custom' | 'builtin-fajr' | 'builtin-regular' | 'chime' | 'silent' = 'silent';
       if (settings.enableSound && audioControllerRef.current) {
-        source = await audioControllerRef.current.play(slot, settings.adhanVolume, () => {
-          if (adhanSessionIdRef.current !== sessionId || prayerKey === 'sunrise') return;
-          setAdhanOverlayState((prev) =>
-            prev.isOpen ? { ...prev, isDuaStage: true } : prev
-          );
-          if (settingsRef.current.enableSound) {
-            speakAdhanDua(ADHAN_DUA.mainDua, settingsRef.current.adhanVolume);
-          }
-        });
+        if (prayerKey === 'sunrise') {
+          source = audioControllerRef.current.playChime(settings.adhanVolume);
+        } else {
+          source = await audioControllerRef.current.play(slot, settings.adhanVolume, () => {
+            if (adhanSessionIdRef.current !== sessionId) return;
+            setAdhanOverlayState((prev) =>
+              prev.isOpen ? { ...prev, isDuaStage: true } : prev
+            );
+            if (settingsRef.current.enableSound) {
+              speakAdhanDua(ADHAN_DUA.mainDua, settingsRef.current.adhanVolume);
+            }
+          });
+        }
       }
 
       setAdhanOverlayState({
@@ -601,12 +605,13 @@ export default function App() {
         setPreviewPlayingSlot(null);
         return;
       }
+      pauseQuran();
       setPreviewPlayingSlot(slot);
       await audioControllerRef.current?.play(slot, settings.adhanVolume, () => {
         setPreviewPlayingSlot(null);
       });
     },
-    [previewPlayingSlot, settings.adhanVolume]
+    [previewPlayingSlot, settings.adhanVolume, pauseQuran]
   );
 
   const handleUploadAudio = useCallback(async (slot: AudioSlot, file: File) => {
@@ -782,12 +787,17 @@ export default function App() {
       />
 
       {/* TOP BAR */}
-      <header className="relative z-20 w-full max-w-[1720px] mx-auto px-4 sm:px-6 tv:px-6 pt-2.5 pb-1.5 flex items-center justify-between gap-4 shrink-0">
+      <header className="relative z-20 w-full max-w-[1720px] mx-auto px-4 sm:px-6 tv:px-6 pt-1.5 pb-1 flex items-center justify-between gap-2 sm:gap-3 shrink-0">
         <div className="flex items-center gap-2.5 shrink-0">
-          <MosqueBrandEmblem className="w-8 h-8 tv:w-9 tv:h-9" />
+          <MosqueBrandEmblem className="w-11 h-10 tv:w-14 tv:h-12" />
           <h1 className="text-lg sm:text-xl tv:text-2xl font-bold text-[#F8E4A0] whitespace-nowrap">
             {t.appTitle}
           </h1>
+        </div>
+
+        {/* Golden Basmala Between App Title & GPS Button (Borderless & Scaled Proportionally) */}
+        <div className="hidden sm:flex flex-1 min-w-0 items-center justify-center px-2 lg:px-4 pointer-events-none">
+          <BasmalaPlaque className="h-[74px] tv:h-[84px] lg:h-[102px] xl:h-[118px] w-auto max-w-full object-contain drop-shadow-[0_2px_10px_rgba(243,212,120,0.3)] select-none" />
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
@@ -895,11 +905,16 @@ export default function App() {
         </div>
       </header>
 
+      {/* Mobile Basmala Strip (below top bar on narrow phones < 640px) */}
+      <div className="sm:hidden relative z-20 flex items-center justify-center -mt-0.5 pb-1 px-4 pointer-events-none shrink-0">
+        <BasmalaPlaque className="h-[82px] w-auto max-w-[90vw] object-contain drop-shadow-[0_2px_10px_rgba(243,212,120,0.3)] select-none" />
+      </div>
+
       {/* MAIN SHELL */}
-      <div className="relative z-10 flex-1 min-h-0 w-full max-w-[1720px] mx-auto px-3 sm:px-5 tv:px-6 pt-1 pb-28 tv:pb-1.5 flex flex-col tv:flex-row gap-3 tv:gap-4">
+      <div className="relative z-10 flex-1 min-h-0 w-full max-w-[1720px] mx-auto px-3 sm:px-5 tv:px-5 pt-1 pb-24 tv:pb-1.5 flex flex-col tv:flex-row gap-2.5 tv:gap-3">
         <aside
           aria-label="Main Navigation"
-          className="hidden tv:flex flex-col justify-center gap-2 w-40 lg:w-48 xl:w-52 shrink-0"
+          className="hidden tv:flex flex-col items-center justify-center gap-2.5 w-16 lg:w-[70px] shrink-0"
         >
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -910,14 +925,15 @@ export default function App() {
                 type="button"
                 data-tv-focusable="true"
                 onClick={() => setActiveTab(item.id)}
-                className={`min-h-[44px] lg:min-h-[50px] w-full px-3.5 py-2.5 rounded-2xl border-2 flex items-center gap-2.5 text-sm lg:text-base font-bold transition-all cursor-pointer whitespace-nowrap ${
+                aria-label={item.label}
+                title={item.label}
+                className={`h-13 w-13 lg:h-14 lg:w-14 rounded-2xl border-2 flex items-center justify-center transition-all cursor-pointer ${
                   active
-                    ? 'border-[#FFF1B8] bg-gradient-to-l from-[#F5D67B] to-[#D4A543] text-[#051E19] shadow-[0_0_24px_rgba(243,212,120,0.4)]'
+                    ? 'border-[#FFF1B8] bg-gradient-to-l from-[#F5D67B] to-[#D4A543] text-[#051E19] shadow-[0_0_24px_rgba(243,212,120,0.45)]'
                     : 'border-[#F3D478]/85 bg-[#07261F]/85 text-[#F6F2E7] hover:border-[#FFF1B8] hover:bg-[#0A3128] shadow-[0_0_12px_rgba(243,212,120,0.16)]'
                 }`}
               >
-                <Icon className={`w-4 h-4 lg:w-5 lg:h-5 shrink-0 ${active ? 'text-[#051E19]' : 'text-[#D4AF37]'}`} />
-                <span>{item.label}</span>
+                <Icon className={`w-6 h-6 lg:w-7 lg:h-7 shrink-0 ${active ? 'text-[#051E19]' : 'text-[#D4AF37]'}`} />
               </button>
             );
           })}
@@ -958,6 +974,7 @@ export default function App() {
               onTriggerTestAdhan={() =>
                 triggerAdhan(schedule.nextPrayer.isSunrise ? 'dhuhr' : schedule.nextPrayer.key)
               }
+              onTriggerTestFajrAdhan={() => triggerAdhan('fajr')}
             />
           )}
 
@@ -984,7 +1001,7 @@ export default function App() {
       {/* MOBILE BOTTOM TAB BAR */}
       <nav
         aria-label="Quick Navigation"
-        className="tv:hidden fixed bottom-0 left-0 right-0 z-30 h-16 bg-[#051D18]/95 backdrop-blur-md border-t-2 border-[#F3D478] grid grid-cols-5 items-center gap-1 px-1.5"
+        className="tv:hidden fixed bottom-0 left-0 right-0 z-30 h-16 bg-[#051D18]/95 backdrop-blur-md border-t-2 border-[#F3D478] grid grid-cols-5 items-center gap-1.5 px-2"
       >
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -995,14 +1012,15 @@ export default function App() {
               type="button"
               data-tv-focusable="true"
               onClick={() => setActiveTab(item.id)}
-              className={`min-h-[46px] flex flex-col items-center justify-center gap-0.5 rounded-xl border-2 transition-colors cursor-pointer ${
+              aria-label={item.label}
+              title={item.label}
+              className={`min-h-[46px] flex items-center justify-center rounded-xl border-2 transition-colors cursor-pointer ${
                 active
-                  ? 'border-[#FFF1B8] bg-[#D4AF37]/20 text-[#F8E4A0] shadow-[0_0_10px_rgba(243,212,120,0.28)]'
-                  : 'border-[#F3D478]/55 bg-[#07261F]/70 text-[#B7C9C3]'
+                  ? 'border-[#FFF1B8] bg-[#D4AF37]/25 text-[#F8E4A0] shadow-[0_0_12px_rgba(243,212,120,0.32)]'
+                  : 'border-[#F3D478]/65 bg-[#07261F]/75 text-[#B7C9C3]'
               }`}
             >
-              <Icon className={`w-5 h-5 ${active ? 'text-[#F3D478]' : ''}`} />
-              <span className="text-[11px] font-semibold whitespace-nowrap">{item.label}</span>
+              <Icon className={`w-6 h-6 ${active ? 'text-[#FFF1B8]' : 'text-[#D4AF37]'}`} />
             </button>
           );
         })}

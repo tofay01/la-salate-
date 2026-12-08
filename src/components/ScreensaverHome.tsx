@@ -21,9 +21,9 @@ import {
 } from '../utils/prayerService';
 import {
   MosqueSunsetArtwork,
-  OrnamentalCorner,
   PrayerIconSvg,
   SunriseHorizonArtwork,
+  VerseCartoucheOrnament,
 } from './IslamicArtwork';
 
 interface ScreensaverHomeProps {
@@ -71,7 +71,7 @@ export const ScreensaverHome: React.FC<ScreensaverHomeProps> = ({
   };
 
   return (
-    <div className="w-full space-y-3.5 tv:space-y-0 tv:h-full tv:grid tv:grid-rows-[minmax(0,1.18fr)_auto_minmax(0,0.82fr)] tv:gap-2.5 lg:gap-3.5 xl:gap-4">
+    <div className="w-full space-y-3.5 tv:space-y-0 tv:h-full tv:grid tv:grid-rows-[minmax(0,0.85fr)_auto_minmax(0,1.15fr)] tv:gap-2.5 lg:gap-3.5 xl:gap-4">
       {/* HERO SECTION: Arch Mosque Scene + City/Dates + Large Arch Live Clock & Large Remaining Time */}
       <div className="grid grid-cols-1 tv:grid-cols-12 gap-3 tv:gap-3 lg:gap-4 items-stretch min-h-0">
         {/* Mosque Pointed Arch Hero + City & Dates (7 cols on TV/Desktop to give Clock 5 cols) */}
@@ -166,12 +166,13 @@ export const ScreensaverHome: React.FC<ScreensaverHomeProps> = ({
           </div>
         </div>
 
-        {/* Enlarged Arch Digital Clock & Enlarged Remaining Time (5 cols on TV/Desktop) */}
-        <div className="tv:col-span-5 rounded-3xl border-2 border-[#F3D478] bg-gradient-to-b from-[#093229]/92 via-[#07261F]/95 to-[#051C17] p-3.5 tv:p-3 lg:p-5 flex flex-col items-center justify-between text-center relative overflow-hidden shadow-[0_0_22px_rgba(243,212,120,0.22)] min-h-0">
-          {/* Pointed Islamic Arch SVG around Giant Clock */}
-          <div className="relative w-full max-w-[310px] lg:max-w-[360px] mx-auto pt-2 pb-1 px-3 flex flex-col items-center justify-center flex-1 min-h-0">
+        {/* Arch Digital Clock & Enlarged Remaining Time (5 cols on TV/Desktop) */}
+        <div className="tv:col-span-5 rounded-3xl border-2 border-[#F3D478] bg-gradient-to-b from-[#093229]/92 via-[#07261F]/95 to-[#051C17] p-3.5 tv:p-2.5 lg:p-4 flex flex-col items-center justify-between text-center relative overflow-hidden shadow-[0_0_22px_rgba(243,212,120,0.22)] min-h-0">
+          {/* Pointed Islamic Arch SVG around Clock (stretches to full width so digits never touch sides) */}
+          <div className="relative w-full max-w-[330px] lg:max-w-[375px] mx-auto pt-4 pb-1.5 px-7 flex flex-col items-center justify-center flex-1 min-h-0">
             <svg
               viewBox="0 0 300 175"
+              preserveAspectRatio="none"
               className="absolute inset-0 w-full h-full pointer-events-none"
               aria-hidden="true"
             >
@@ -179,7 +180,8 @@ export const ScreensaverHome: React.FC<ScreensaverHomeProps> = ({
                 d="M10 172 V82 C10 46, 80 24, 150 5 C220 24, 290 46, 290 82 V172"
                 fill="rgba(5, 28, 23, 0.58)"
                 stroke="url(#clock-arch-gold)"
-                strokeWidth="3.2"
+                strokeWidth="3"
+                vectorEffect="non-scaling-stroke"
               />
               <defs>
                 <linearGradient id="clock-arch-gold" x1="0" y1="0" x2="0" y2="1">
@@ -190,13 +192,13 @@ export const ScreensaverHome: React.FC<ScreensaverHomeProps> = ({
               </defs>
             </svg>
 
-            <div className="relative z-10 pt-3 tv:pt-2">
+            <div className="relative z-10 pt-2 tv:pt-1">
               <div className="flex items-baseline justify-center gap-1.5" dir="ltr">
-                <span className="text-6xl sm:text-7xl tv:text-[3.15rem] lg:text-[4.05rem] xl:text-[4.75rem] font-extrabold tracking-tight text-[#F6F2E7] tabular-nums leading-none drop-shadow-[0_2px_12px_rgba(0,0,0,0.5)]">
+                <span className="text-5xl sm:text-6xl tv:text-[2.6rem] lg:text-[3.25rem] xl:text-[4rem] font-extrabold tracking-tight text-[#F6F2E7] tabular-nums leading-none drop-shadow-[0_2px_12px_rgba(0,0,0,0.5)]">
                   {liveClock.main}
                 </span>
                 {liveClock.seconds && (
-                  <span className="text-xl sm:text-2xl tv:text-lg lg:text-xl xl:text-2xl font-bold text-[#F3D478] tabular-nums">
+                  <span className="text-lg sm:text-xl tv:text-base lg:text-lg xl:text-xl font-bold text-[#F3D478] tabular-nums">
                     :{liveClock.seconds}
                   </span>
                 )}
@@ -242,8 +244,8 @@ export const ScreensaverHome: React.FC<ScreensaverHomeProps> = ({
         </div>
       </div>
 
-      {/* PRAYER TIMES ROW: 6 Islamic Pointed Arch Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 tv:grid-cols-6 gap-2.5 tv:gap-2.5 lg:gap-3.5">
+      {/* PRAYER TIMES ROW: 6 Ornamental 8-Pointed Star Prayer Medallions */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 tv:grid-cols-6 gap-2.5 tv:gap-2 lg:gap-3 items-center justify-items-center">
         {schedule.entries.map((entry) => {
           const isHighlighted = entry.isNext;
           return (
@@ -252,84 +254,71 @@ export const ScreensaverHome: React.FC<ScreensaverHomeProps> = ({
               type="button"
               data-tv-focusable="true"
               onClick={() => onPrayerCardSelect(entry)}
-              className={`min-h-[108px] tv:min-h-[102px] lg:min-h-[124px] xl:min-h-[140px] rounded-t-[48%] rounded-b-2xl pt-5 pb-2.5 px-2.5 lg:pt-6 lg:pb-3 lg:px-3.5 flex flex-col items-center justify-center gap-0.5 lg:gap-1 transition-all cursor-pointer relative overflow-hidden ${
+              className={`group relative aspect-square w-full max-w-[144px] sm:max-w-[160px] tv:max-w-[126px] lg:max-w-[148px] xl:max-w-[180px] rounded-2xl flex items-center justify-center transition-all cursor-pointer ${
                 isHighlighted
-                  ? 'bg-gradient-to-b from-[#7B6123]/90 via-[#493C1A]/95 to-[#0B2D25] shadow-[0_0_32px_rgba(248,228,160,0.45)]'
+                  ? 'scale-[1.06] drop-shadow-[0_0_18px_rgba(248,228,160,0.85)]'
                   : entry.isSunrise
-                  ? 'bg-gradient-to-b from-[#134639]/90 via-[#0A3128]/95 to-[#06221C] shadow-[0_0_18px_rgba(243,212,120,0.22)] hover:brightness-110'
-                  : 'bg-gradient-to-b from-[#0A342B]/88 via-[#072820]/95 to-[#051D18] shadow-[0_0_18px_rgba(243,212,120,0.2)] hover:brightness-110'
+                  ? 'drop-shadow-[0_4px_12px_rgba(0,0,0,0.55)] opacity-95 hover:scale-[1.03]'
+                  : 'drop-shadow-[0_4px_12px_rgba(0,0,0,0.6)] hover:scale-[1.03]'
               }`}
             >
-              <svg
-                viewBox="0 0 180 160"
-                preserveAspectRatio="none"
-                className="absolute inset-0 w-full h-full pointer-events-none"
-                aria-hidden="true"
-              >
-                <path
-                  d="M5 156 V66 C5 38, 46 21, 90 4 C134 21, 175 38, 175 66 V156 Q175 158 171 158 H9 Q5 158 5 156 Z"
-                  fill="none"
-                  stroke={
-                    isHighlighted
-                      ? '#FFF3C4'
-                      : '#F3D478'
-                  }
-                  strokeWidth={isHighlighted ? '4.4' : '3.4'}
+              {/* Clipped 8-Pointed Star Ornament Frame (Zero White Corners) */}
+              <div className="rub-el-hizb-clip absolute inset-0 overflow-hidden">
+                <img
+                  src="/assets/aistudio/979440847556f73dc8778bb16f19e0df_e0057c9b.jpg"
+                  alt=""
+                  aria-hidden="true"
+                  className="w-full h-full object-cover select-none pointer-events-none"
                 />
-                <path
-                  d="M12 152 V68 C12 43, 49 27, 90 12 C131 27, 168 43, 168 68 V152"
-                  fill="none"
-                  stroke={
+                {/* Soft Inner Plaque Tint for Even Legibility & Next-Prayer Gold Shimmer */}
+                <div
+                  className={`absolute inset-[20%] rounded-full pointer-events-none ${
                     isHighlighted
-                      ? 'rgba(255, 245, 204, 0.72)'
-                      : 'rgba(243, 212, 120, 0.42)'
-                  }
-                  strokeWidth="1.4"
+                      ? 'bg-[radial-gradient(circle,rgba(255,244,196,0.88)_0%,rgba(243,212,120,0.58)_72%,transparent_100%)]'
+                      : 'bg-[radial-gradient(circle,rgba(255,250,238,0.72)_0%,rgba(245,235,214,0.44)_72%,transparent_100%)]'
+                  }`}
                 />
-              </svg>
-
-              <PrayerIconSvg
-                prayerKey={entry.key}
-                className={`relative z-10 w-6 h-6 lg:w-7 lg:h-7 ${
-                  isHighlighted
-                    ? 'text-[#FFF1BA]'
-                    : entry.isSunrise
-                    ? 'text-[#F3D478]'
-                    : 'text-[#D4AF37]'
-                }`}
-              />
-
-              <div
-                className={`relative z-10 text-sm lg:text-base xl:text-lg font-bold ${
-                  isHighlighted ? 'text-[#FFF4CC]' : 'text-[#F6F2E7]'
-                }`}
-              >
-                {entry.nameAr}
               </div>
 
-              <div
-                className={`relative z-10 text-lg lg:text-xl xl:text-2xl font-extrabold tabular-nums tracking-tight ${
-                  isHighlighted ? 'text-white' : 'text-[#E8ECEA]'
-                }`}
-                dir="ltr"
-              >
-                {entry.formattedTime}
-              </div>
+              {/* Prayer Icon, Name & Time Centered Cleanly Inside the Star Medallion */}
+              <div className="relative z-10 w-full h-full px-[21%] py-[19%] flex flex-col items-center justify-center text-center gap-0.5">
+                <PrayerIconSvg
+                  prayerKey={entry.key}
+                  className={`w-4 h-4 sm:w-5 sm:h-5 tv:w-4 tv:h-4 lg:w-5 lg:h-5 xl:w-6 xl:h-6 shrink-0 ${
+                    isHighlighted
+                      ? 'text-[#7A540E]'
+                      : entry.isSunrise
+                      ? 'text-[#9A6F18]'
+                      : 'text-[#14473B]'
+                  }`}
+                />
 
-              {isHighlighted && (
-                <div className="relative z-10 text-[10px] lg:text-[11px] font-bold text-[#F8E4A0]">
-                  {t.home.upcomingLabel}
+                <div className="text-[13px] sm:text-sm tv:text-[12px] lg:text-sm xl:text-base font-extrabold text-[#06241D] leading-tight">
+                  {entry.nameAr}
                 </div>
-              )}
+
+                <div
+                  className="text-base sm:text-lg tv:text-[15px] lg:text-lg xl:text-2xl font-black tabular-nums tracking-tight text-[#041612] leading-none"
+                  dir="ltr"
+                >
+                  {entry.formattedTime}
+                </div>
+
+                {isHighlighted && (
+                  <div className="mt-0.5 px-1.5 py-0.5 rounded-md bg-[#06241D] text-[#F8E4A0] text-[8px] sm:text-[9px] tv:text-[8px] lg:text-[9px] xl:text-[10px] font-bold leading-none whitespace-nowrap shadow-sm">
+                    {t.home.upcomingLabel}
+                  </div>
+                )}
+              </div>
             </button>
           );
         })}
       </div>
 
-      {/* BOTTOM SHOWCASE ROW: Independent Sunrise Card + Verse / Hadith / Adhan Dua (5-Min Auto Alternation) */}
+      {/* BOTTOM SHOWCASE ROW: Compact Sunrise Card (3 cols) + Wide Ornamental "آية اليوم" Cartouche (9 cols) */}
       <div className="grid grid-cols-1 tv:grid-cols-12 gap-3 tv:gap-3 lg:gap-4 items-stretch min-h-0">
-        {/* Independent Sunrise Card (5 cols) */}
-        <div className="tv:col-span-5 relative rounded-3xl border-2 border-[#F3D478] bg-[#07261F] overflow-hidden min-h-[126px] tv:min-h-0 flex items-center shadow-[0_0_20px_rgba(243,212,120,0.22)]">
+        {/* Independent Sunrise Card (3 cols) */}
+        <div className="tv:col-span-3 relative rounded-3xl border-2 border-[#F3D478] bg-[#07261F] overflow-hidden min-h-[126px] tv:min-h-0 flex items-center shadow-[0_0_20px_rgba(243,212,120,0.22)]">
           <SunriseHorizonArtwork className="absolute inset-0 w-full h-full object-cover" />
           {!sunriseImgError && (
             <img
@@ -348,20 +337,19 @@ export const ScreensaverHome: React.FC<ScreensaverHomeProps> = ({
             }`}
           />
 
-          <div className="relative z-10 w-full p-4 lg:p-5 flex items-center justify-between gap-3">
-            <div className="hidden sm:block w-10" aria-hidden="true" />
+          <div className="relative z-10 w-full p-3.5 lg:p-4 flex items-center justify-between gap-2">
             <div className={`${isRtl ? 'text-left mr-auto' : 'text-right ml-auto'} space-y-0.5 lg:space-y-1`}>
               <div className="text-xs lg:text-sm font-bold text-[#F3D478]">
                 {t.home.sunriseTitle}
               </div>
               <div
-                className="text-3xl lg:text-4xl xl:text-5xl font-extrabold text-[#F6F2E7] tabular-nums tracking-tight"
+                className="text-3xl tv:text-2xl lg:text-3xl xl:text-4xl font-extrabold text-[#F6F2E7] tabular-nums tracking-tight"
                 dir="ltr"
               >
                 {schedule.sunriseEntry.formattedTime}
               </div>
               <div className="text-[11px] lg:text-xs text-[#D7E3DF] flex items-center justify-end gap-1">
-                <Clock className="w-3.5 h-3.5 text-[#F3D478]" />
+                <Clock className="w-3.5 h-3.5 text-[#F3D478] shrink-0" />
                 <span>
                   {schedule.isSunriseUpcoming
                     ? t.home.afterDuration(sunriseRemainingPhrase)
@@ -372,26 +360,21 @@ export const ScreensaverHome: React.FC<ScreensaverHomeProps> = ({
           </div>
         </div>
 
-        {/* Dedicated "آية اليوم" Quran Verse Card (7 cols) */}
-        <div className="tv:col-span-7 relative rounded-3xl border-2 border-[#F3D478] bg-gradient-to-b from-[#082E26]/95 to-[#051D18]/95 p-3.5 lg:p-5 flex flex-col justify-between shadow-[0_0_20px_rgba(243,212,120,0.22)] overflow-hidden min-h-0">
-          <OrnamentalCorner className="w-6 h-6 lg:w-7 lg:h-7 absolute top-2 right-2 rotate-90 pointer-events-none" />
-          <OrnamentalCorner className="w-6 h-6 lg:w-7 lg:h-7 absolute top-2 left-2 pointer-events-none" />
-          <OrnamentalCorner className="w-6 h-6 lg:w-7 lg:h-7 absolute bottom-2 right-2 rotate-180 pointer-events-none" />
-          <OrnamentalCorner className="w-6 h-6 lg:w-7 lg:h-7 absolute bottom-2 left-2 -rotate-90 pointer-events-none" />
-
-          {/* Verse Header */}
-          <div className="relative z-10 flex items-center justify-between gap-2 pb-1 shrink-0">
-            <div className="inline-flex items-center gap-2 rounded-xl border-2 border-[#FFF1B8] bg-gradient-to-l from-[#F3D478] to-[#C89B3C] px-3.5 py-1.5 text-xs lg:text-sm font-bold text-[#051E19] shadow-[0_0_12px_rgba(243,212,120,0.35)]">
-              <BookOpen className="w-4 h-4 shrink-0" />
+        {/* Dedicated "آية اليوم" Ornamental Cartouche (9 cols — Expanded Top/Bottom & Safe Inner Padding) */}
+        <div className="tv:col-span-9 relative min-h-[255px] sm:min-h-[285px] tv:min-h-0">
+          {/* Top-Corner Controls Tucked Cleanly Outside the Central Mandala Crown */}
+          <div className="absolute top-0 inset-x-1 z-20 flex items-center justify-between gap-2 pointer-events-none">
+            <div className="pointer-events-auto inline-flex items-center gap-1.5 rounded-xl border-2 border-[#FFF1B8] bg-gradient-to-l from-[#F3D478] to-[#C89B3C] px-3 py-1 text-xs lg:text-sm font-bold text-[#051E19] shadow-[0_0_12px_rgba(243,212,120,0.4)] whitespace-nowrap">
+              <BookOpen className="w-3.5 h-3.5 lg:w-4 lg:h-4 shrink-0" />
               <span>{t.home.tabVerse}</span>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="pointer-events-auto flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 data-tv-focusable="true"
                 onClick={() => handleCycleVerse(-1)}
-                className="min-h-[34px] min-w-[34px] rounded-lg border-2 border-[#F3D478] bg-[#051E19]/85 text-[#F3D478] hover:border-[#FFF1B8] flex items-center justify-center cursor-pointer shadow-[0_0_10px_rgba(243,212,120,0.2)]"
+                className="min-h-[30px] min-w-[30px] lg:min-h-[34px] lg:min-w-[34px] rounded-lg border-2 border-[#F3D478] bg-[#051E19]/90 text-[#F3D478] hover:border-[#FFF1B8] flex items-center justify-center cursor-pointer shadow-[0_0_10px_rgba(243,212,120,0.25)]"
                 aria-label={t.home.prev}
               >
                 {isRtl ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
@@ -400,7 +383,7 @@ export const ScreensaverHome: React.FC<ScreensaverHomeProps> = ({
                 type="button"
                 data-tv-focusable="true"
                 onClick={() => handleCycleVerse(1)}
-                className="min-h-[34px] min-w-[34px] rounded-lg border-2 border-[#F3D478] bg-[#051E19]/85 text-[#F3D478] hover:border-[#FFF1B8] flex items-center justify-center cursor-pointer shadow-[0_0_10px_rgba(243,212,120,0.2)]"
+                className="min-h-[30px] min-w-[30px] lg:min-h-[34px] lg:min-w-[34px] rounded-lg border-2 border-[#F3D478] bg-[#051E19]/90 text-[#F3D478] hover:border-[#FFF1B8] flex items-center justify-center cursor-pointer shadow-[0_0_10px_rgba(243,212,120,0.25)]"
                 aria-label={t.home.next}
               >
                 {isRtl ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
@@ -408,12 +391,20 @@ export const ScreensaverHome: React.FC<ScreensaverHomeProps> = ({
             </div>
           </div>
 
-          {/* Quran Verse Body */}
-          <div className="relative z-10 flex-1 flex flex-col items-center justify-center text-center px-3 py-1 min-h-0">
-            <p className="font-amiri text-xl tv:text-xl lg:text-2xl xl:text-3xl text-[#F8E4A0] leading-snug" dir="rtl">
+          {/* Transparent & Vertically Expanded Emerald & Gold Islamic Ornament */}
+          <div className="absolute -top-[4%] -bottom-[4%] -left-[2%] -right-[2%] drop-shadow-[0_0_24px_rgba(243,212,120,0.38)] pointer-events-none">
+            <VerseCartoucheOrnament className="w-full h-full object-fill select-none pointer-events-none" />
+          </div>
+
+          {/* Quran Verse Body Centered With Generous Top/Bottom/Side Clearance */}
+          <div className="absolute inset-x-[14.5%] top-[24%] bottom-[24%] z-10 overflow-hidden flex flex-col items-center justify-center px-3 py-1 text-center">
+            <p
+              className="font-amiri font-bold text-lg sm:text-xl tv:text-[1.28rem] lg:text-[1.58rem] xl:text-[1.95rem] text-[#FFF4CC] leading-[1.55] line-clamp-2 xl:line-clamp-3 drop-shadow-[0_1px_5px_rgba(0,0,0,0.75)]"
+              dir="rtl"
+            >
               ﴿ {activeVerse.text} ﴾
             </p>
-            <div className="mt-1.5 text-xs lg:text-sm font-medium text-[#B7C9C3]">
+            <div className="mt-1 text-xs sm:text-sm tv:text-xs lg:text-sm xl:text-base font-bold text-[#F3D478] shrink-0 drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)]">
               ({activeVerse.reference})
             </div>
           </div>

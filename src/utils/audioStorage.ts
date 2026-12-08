@@ -105,9 +105,13 @@ export function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+export const DEFAULT_FAJR_ADHAN_URL = '/assets/aistudio/036--_37c57ce9.mp3';
+export const DEFAULT_REGULAR_ADHAN_URL = '/assets/aistudio/456572_f8073b83.mp3';
+
+export type AdhanAudioSource = 'custom' | 'builtin-fajr' | 'builtin-regular' | 'chime';
+
 /**
- * Built-in gentle melodic Islamic chime using Web Audio API
- * Used as fallback when user has not uploaded a custom Adhan audio file yet.
+ * Built-in Adhan player & gentle melodic chime fallback using Web Audio API
  */
 export class AdhanAudioController {
   private audioEl: HTMLAudioElement | null = null;
@@ -115,19 +119,18 @@ export class AdhanAudioController {
   private audioCtx: AudioContext | null = null;
   private chimeTimer: number | null = null;
 
-  async play(slot: AudioSlot, volume: number, onEnded?: () => void): Promise<'custom' | 'chime'> {
+  async play(slot: AudioSlot, volume: number, onEnded?: () => void): Promise<AdhanAudioSource> {
     this.stop();
 
-    try {
-      let record = await getAdhanAudioRecord(slot);
-      if (!record && slot === 'fajr') {
-        record = await getAdhanAudioRecord('regular');
-      }
+    const safeVolume = Math.max(0, Math.min(1, volume));
 
-      if (record && record.blob) {
-        this.objectUrl = URL.createObjectURL(record.blob);
+    // 1. User-uploaded custom file for this specific slot (regular or fajr override)
+    try {
+      const customSlotRecord = await getAdhanAudioRecord(slot);
+      if (customSlotRecord && customSlotRecord.blob) {
+        this.objectUrl = URL.createObjectURL(customSlotRecord.blob);
         this.audioEl = new Audio(this.objectUrl);
-        this.audioEl.volume = Math.max(0, Math.min(1, volume));
+        this.audioEl.volume = safeVolume;
         this.audioEl.onended = () => {
           this.cleanupObjectUrl();
           onEnded?.();
@@ -136,9 +139,69 @@ export class AdhanAudioController {
         return 'custom';
       }
     } catch {
-      // Fallback gracefully to built-in melodic chime
+      this.cleanupAudioElement();
     }
 
+    // 2. Built-in Fajr Adhan MP3 automatically for Fajr prayer
+    if (slot === 'fajr') {
+      try {
+        const fajrAudio = new Audio(DEFAULT_FAJR_ADHAN_URL);
+        fajrAudio.preload = 'auto';
+        fajrAudio.volume = safeVolume;
+        fajrAudio.onended = () => {
+          this.audioEl = null;
+          onEnded?.();
+        };
+        this.audioEl = fajrAudio;
+        await fajrAudio.play();
+        return 'builtin-fajr';
+      } catch {
+        this.cleanupAudioElement();
+      }
+
+      // Fallback to custom regular Adhan if Fajr built-in failed
+      try {
+        const regularRecord = await getAdhanAudioRecord('regular');
+        if (regularRecord && regularRecord.blob) {
+          this.objectUrl = URL.createObjectURL(regularRecord.blob);
+          this.audioEl = new Audio(this.objectUrl);
+          this.audioEl.volume = safeVolume;
+          this.audioEl.onended = () => {
+            this.cleanupObjectUrl();
+            onEnded?.();
+          };
+          await this.audioEl.play();
+          return 'custom';
+        }
+      } catch {
+        this.cleanupAudioElement();
+      }
+    }
+
+    // 3. Built-in Regular Adhan MP3 automatically for Dhuhr, Asr, Maghrib, Isha
+    if (slot === 'regular') {
+      try {
+        const regularAudio = new Audio(DEFAULT_REGULAR_ADHAN_URL);
+        regularAudio.preload = 'auto';
+        regularAudio.volume = safeVolume;
+        regularAudio.onended = () => {
+          this.audioEl = null;
+          onEnded?.();
+        };
+        this.audioEl = regularAudio;
+        await regularAudio.play();
+        return 'builtin-regular';
+      } catch {
+        this.cleanupAudioElement();
+      }
+    }
+
+    this.playBuiltInChime(volume, onEnded);
+    return 'chime';
+  }
+
+  playChime(volume: number, onEnded?: () => void): AdhanAudioSource {
+    this.stop();
     this.playBuiltInChime(volume, onEnded);
     return 'chime';
   }
@@ -216,13 +279,19 @@ export class AdhanAudioController {
     }
   }
 
-  stop() {
+  private cleanupAudioElement() {
     if (this.audioEl) {
+      this.audioEl.onended = null;
+      this.audioEl.onerror = null;
       this.audioEl.pause();
       this.audioEl.currentTime = 0;
       this.audioEl = null;
     }
     this.cleanupObjectUrl();
+  }
+
+  stop() {
+    this.cleanupAudioElement();
     if (this.chimeTimer !== null) {
       clearTimeout(this.chimeTimer);
       this.chimeTimer = null;

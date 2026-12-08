@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { PrayerKey } from '../types';
 
 export const IslamicLatticePattern: React.FC<{ className?: string }> = ({ className = '' }) => (
@@ -28,18 +28,181 @@ export const IslamicLatticePattern: React.FC<{ className?: string }> = ({ classN
   </svg>
 );
 
-export const MosqueBrandEmblem: React.FC<{ className?: string }> = ({ className = 'w-9 h-9' }) => (
-  <div
-    className={`rounded-full overflow-hidden border-2 border-[#F3D478] bg-[#F7F6F0] shadow-[0_0_12px_rgba(243,212,120,0.32)] shrink-0 ${className}`}
-    aria-hidden="true"
-  >
-    <img
-      src="/assets/aistudio/89eaa2cc-f338-4c1f-b4a5-362bfa6146ac_cf46e49d.webp"
-      alt=""
-      className="w-full h-full object-cover scale-[1.12] select-none pointer-events-none"
-    />
-  </div>
-);
+const BRAND_CREST_SRC =
+  '/assets/aistudio/Ornate_Islamic_Mosque_Plaque_with_Calligraphy_48df726d.png';
+let cachedBrandCrestUrl: string | null = null;
+let brandCrestLoadPromise: Promise<string | null> | null = null;
+
+function extractTransparentBrandCrest(): Promise<string | null> {
+  if (cachedBrandCrestUrl) return Promise.resolve(cachedBrandCrestUrl);
+  if (brandCrestLoadPromise) return brandCrestLoadPromise;
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return Promise.resolve(null);
+  }
+
+  brandCrestLoadPromise = new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const size = 384;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(null);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, size, size);
+        const imgData = ctx.getImageData(0, 0, size, size);
+        const d = imgData.data;
+        const total = size * size;
+        const visited = new Uint8Array(total);
+        const queue = new Int32Array(total);
+        let head = 0;
+        let tail = 0;
+
+        const isWhiteBg = (pIdx: number) => {
+          const i = pIdx * 4;
+          const r = d[i];
+          const g = d[i + 1];
+          const b = d[i + 2];
+          const mn = Math.min(r, g, b);
+          const mx = Math.max(r, g, b);
+          return mn >= 210 && mx - mn <= 30;
+        };
+
+        const enqueue = (x: number, y: number) => {
+          const pIdx = y * size + x;
+          if (!visited[pIdx] && isWhiteBg(pIdx)) {
+            visited[pIdx] = 1;
+            queue[tail++] = pIdx;
+          }
+        };
+
+        for (let x = 0; x < size; x++) {
+          enqueue(x, 0);
+          enqueue(x, size - 1);
+        }
+        for (let y = 1; y < size - 1; y++) {
+          enqueue(0, y);
+          enqueue(size - 1, y);
+        }
+
+        // Also seed outer filigree loops while keeping central dome & lantern highlights intact
+        for (let y = 0; y < size; y++) {
+          for (let x = 0; x < size; x++) {
+            const nx = x / size;
+            const ny = y / size;
+            if ((nx >= 0.27 && nx <= 0.72 && ny >= 0.22 && ny <= 0.52) || (nx >= 0.72 && nx <= 0.91 && ny >= 0.14 && ny <= 0.45)) {
+              continue;
+            }
+            const pIdx = y * size + x;
+            if (!visited[pIdx]) {
+              const i = pIdx * 4;
+              const r = d[i];
+              const g = d[i + 1];
+              const b = d[i + 2];
+              const mn = Math.min(r, g, b);
+              const mx = Math.max(r, g, b);
+              if (mn >= 245 && mx - mn <= 10) {
+                visited[pIdx] = 1;
+                queue[tail++] = pIdx;
+              }
+            }
+          }
+        }
+
+        while (head < tail) {
+          const pIdx = queue[head++];
+          const px = pIdx % size;
+          const py = (pIdx - px) / size;
+          if (px > 0) enqueue(px - 1, py);
+          if (px + 1 < size) enqueue(px + 1, py);
+          if (py > 0) enqueue(px, py - 1);
+          if (py + 1 < size) enqueue(px, py + 1);
+        }
+
+        let minX = size;
+        let minY = size;
+        let maxX = -1;
+        let maxY = -1;
+
+        for (let y = 0; y < size; y++) {
+          for (let x = 0; x < size; x++) {
+            const pIdx = y * size + x;
+            const i = pIdx * 4;
+            if (visited[pIdx]) {
+              d[i] = 0;
+              d[i + 1] = 0;
+              d[i + 2] = 0;
+              d[i + 3] = 0;
+            } else {
+              if (x < minX) minX = x;
+              if (y < minY) minY = y;
+              if (x > maxX) maxX = x;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+
+        ctx.putImageData(imgData, 0, 0);
+        if (maxX > minX && maxY > minY) {
+          const cw = maxX - minX + 1;
+          const ch = maxY - minY + 1;
+          const cropCanvas = document.createElement('canvas');
+          cropCanvas.width = cw;
+          cropCanvas.height = ch;
+          const cropCtx = cropCanvas.getContext('2d');
+          if (cropCtx) {
+            cropCtx.drawImage(canvas, minX, minY, cw, ch, 0, 0, cw, ch);
+            cachedBrandCrestUrl = cropCanvas.toDataURL('image/png');
+            resolve(cachedBrandCrestUrl);
+            return;
+          }
+        }
+        cachedBrandCrestUrl = canvas.toDataURL('image/png');
+        resolve(cachedBrandCrestUrl);
+      } catch {
+        resolve(null);
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = BRAND_CREST_SRC;
+  });
+
+  return brandCrestLoadPromise;
+}
+
+export const MosqueBrandEmblem: React.FC<{ className?: string }> = ({ className = 'w-12 h-11' }) => {
+  const [src, setSrc] = useState<string>(() => cachedBrandCrestUrl || '/icons/app-logo.png');
+
+  useEffect(() => {
+    if (cachedBrandCrestUrl) return;
+    let active = true;
+    extractTransparentBrandCrest().then((url) => {
+      if (active && url) {
+        setSrc(url);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  return (
+    <div
+      className={`flex items-center justify-center shrink-0 ${className}`}
+      aria-hidden="true"
+    >
+      <img
+        src={src}
+        alt=""
+        className="w-full h-full object-contain drop-shadow-[0_2px_10px_rgba(243,212,120,0.35)] select-none pointer-events-none"
+      />
+    </div>
+  );
+};
 
 export const MosqueSunsetArtwork: React.FC<{ className?: string }> = ({ className = '' }) => (
   <svg
@@ -351,4 +514,361 @@ export const PrayerIconSvg: React.FC<{ prayerKey: PrayerKey; className?: string 
         </svg>
       );
   }
+};
+
+const BASMALA_ASSET_SRC = '/assets/aistudio/3273ffc66a5c80c0e2dafb1444c20b7f_1b725f13.jpg';
+let cachedBasmalaTransparentUrl: string | null = null;
+let basmalaLoadPromise: Promise<string | null> | null = null;
+
+function extractTransparentBasmala(): Promise<string | null> {
+  if (cachedBasmalaTransparentUrl) {
+    return Promise.resolve(cachedBasmalaTransparentUrl);
+  }
+  if (basmalaLoadPromise) {
+    return basmalaLoadPromise;
+  }
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return Promise.resolve(null);
+  }
+
+  basmalaLoadPromise = new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const w = img.naturalWidth || img.width;
+        const h = img.naturalHeight || img.height;
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(null);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        const imgData = ctx.getImageData(0, 0, w, h);
+        const d = imgData.data;
+
+        let minX = w;
+        let minY = h;
+        let maxX = -1;
+        let maxY = -1;
+
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const idx = (y * w + x) * 4;
+            const r = d[idx];
+            const g = d[idx + 1];
+            const b = d[idx + 2];
+            const minC = Math.min(r, g, b);
+            const maxC = Math.max(r, g, b);
+            const chroma = maxC - minC;
+
+            // Remove white and neutral light-gray background around and inside tendrils
+            if (chroma < 26 && minC > 200) {
+              if (minC >= 232) {
+                d[idx] = 0;
+                d[idx + 1] = 0;
+                d[idx + 2] = 0;
+                d[idx + 3] = 0;
+              } else {
+                const alpha = (232 - minC) / 32;
+                d[idx + 3] = Math.round(alpha * 255);
+              }
+            }
+
+            if (d[idx + 3] > 24) {
+              if (x < minX) minX = x;
+              if (y < minY) minY = y;
+              if (x > maxX) maxX = x;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+
+        ctx.putImageData(imgData, 0, 0);
+
+        if (maxX > minX && maxY > minY) {
+          const cropW = maxX - minX + 1;
+          const cropH = maxY - minY + 1;
+          const cropCanvas = document.createElement('canvas');
+          cropCanvas.width = cropW;
+          cropCanvas.height = cropH;
+          const cropCtx = cropCanvas.getContext('2d');
+          if (cropCtx) {
+            cropCtx.drawImage(canvas, minX, minY, cropW, cropH, 0, 0, cropW, cropH);
+            cachedBasmalaTransparentUrl = cropCanvas.toDataURL('image/png');
+            resolve(cachedBasmalaTransparentUrl);
+            return;
+          }
+        }
+
+        cachedBasmalaTransparentUrl = canvas.toDataURL('image/png');
+        resolve(cachedBasmalaTransparentUrl);
+      } catch {
+        resolve(null);
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = BASMALA_ASSET_SRC;
+  });
+
+  return basmalaLoadPromise;
+}
+
+export const BasmalaPlaque: React.FC<{ className?: string }> = ({ className = '' }) => {
+  const [src, setSrc] = useState<string | null>(() => cachedBasmalaTransparentUrl);
+
+  useEffect(() => {
+    if (src) return;
+    let active = true;
+    extractTransparentBasmala().then((url) => {
+      if (active && url) {
+        setSrc(url);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [src]);
+
+  if (!src) return null;
+
+  return (
+    <img
+      src={src}
+      alt="بسم الله الرحمن الرحيم"
+      className={className}
+    />
+  );
+};
+
+const VERSE_CARTOUCHE_SRC =
+  '/assets/aistudio/dce5de4f9f5e0d11e5385825a1462404_57883b0f.jpg';
+let cachedVerseCartoucheUrl: string | null = null;
+let verseCartoucheLoadPromise: Promise<string | null> | null = null;
+
+function extractExpandedVerseCartouche(): Promise<string | null> {
+  if (cachedVerseCartoucheUrl) return Promise.resolve(cachedVerseCartoucheUrl);
+  if (verseCartoucheLoadPromise) return verseCartoucheLoadPromise;
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return Promise.resolve(null);
+  }
+
+  verseCartoucheLoadPromise = new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const w = img.naturalWidth || img.width;
+        const h = img.naturalHeight || img.height;
+        const baseCanvas = document.createElement('canvas');
+        baseCanvas.width = w;
+        baseCanvas.height = h;
+        const ctx = baseCanvas.getContext('2d');
+        if (!ctx) {
+          resolve(null);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        const imgData = ctx.getImageData(0, 0, w, h);
+        const d = imgData.data;
+        const total = w * h;
+        const visited = new Uint8Array(total);
+        const queue = new Int32Array(total);
+        let head = 0;
+        let tail = 0;
+
+        const isWhiteBg = (pIdx: number) => {
+          const i = pIdx * 4;
+          const r = d[i];
+          const g = d[i + 1];
+          const b = d[i + 2];
+          const mn = Math.min(r, g, b);
+          const mx = Math.max(r, g, b);
+          return mn >= 216 && mx - mn <= 28;
+        };
+
+        const enqueue = (x: number, y: number) => {
+          const pIdx = y * w + x;
+          if (!visited[pIdx] && isWhiteBg(pIdx)) {
+            visited[pIdx] = 1;
+            queue[tail++] = pIdx;
+          }
+        };
+
+        for (let x = 0; x < w; x++) {
+          enqueue(x, 0);
+          enqueue(x, h - 1);
+        }
+        for (let y = 1; y < h - 1; y++) {
+          enqueue(0, y);
+          enqueue(w - 1, y);
+        }
+
+        while (head < tail) {
+          const pIdx = queue[head++];
+          const px = pIdx % w;
+          const py = (pIdx - px) / w;
+          if (px > 0) enqueue(px - 1, py);
+          if (px + 1 < w) enqueue(px + 1, py);
+          if (py > 0) enqueue(px, py - 1);
+          if (py + 1 < h) enqueue(px, py + 1);
+        }
+
+        let minX = w;
+        let minY = h;
+        let maxX = -1;
+        let maxY = -1;
+
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const pIdx = y * w + x;
+            const i = pIdx * 4;
+            if (visited[pIdx]) {
+              d[i] = 0;
+              d[i + 1] = 0;
+              d[i + 2] = 0;
+              d[i + 3] = 0;
+            } else {
+              const touchesBg =
+                (x > 0 && visited[pIdx - 1]) ||
+                (x + 1 < w && visited[pIdx + 1]) ||
+                (y > 0 && visited[pIdx - w]) ||
+                (y + 1 < h && visited[pIdx + w]);
+              if (touchesBg) {
+                const r = d[i];
+                const g = d[i + 1];
+                const b = d[i + 2];
+                const mn = Math.min(r, g, b);
+                const mx = Math.max(r, g, b);
+                if (mn >= 185 && mx - mn <= 36) {
+                  d[i + 3] = Math.round(Math.max(0.08, Math.min(1, (235 - mn) / 50)) * 255);
+                }
+              }
+              if (x < minX) minX = x;
+              if (y < minY) minY = y;
+              if (x > maxX) maxX = x;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+
+        ctx.putImageData(imgData, 0, 0);
+
+        if (maxX > minX && maxY > minY) {
+          const cw = maxX - minX + 1;
+          const ch = maxY - minY + 1;
+
+          // Expand top and bottom vertical wall segments of the green plaque cleanly (+48px top, +48px bottom)
+          const topBandStart = Math.round(h * 0.418);
+          const topBandEnd = Math.round(h * 0.432);
+          const bottomBandStart = Math.round(h * 0.562);
+          const bottomBandEnd = Math.round(h * 0.576);
+          const extraTop = Math.round(h * 0.11);
+          const extraBottom = Math.round(h * 0.11);
+
+          const topSegH = Math.max(1, topBandStart - minY);
+          const topBandH = Math.max(1, topBandEnd - topBandStart);
+          const midSegH = Math.max(1, bottomBandStart - topBandEnd);
+          const bottomBandH = Math.max(1, bottomBandEnd - bottomBandStart);
+          const bottomSegH = Math.max(1, maxY + 1 - bottomBandEnd);
+
+          const outH = ch + extraTop + extraBottom;
+          const outCanvas = document.createElement('canvas');
+          outCanvas.width = cw;
+          outCanvas.height = outH;
+          const outCtx = outCanvas.getContext('2d');
+          if (outCtx) {
+            outCtx.imageSmoothingEnabled = true;
+            outCtx.imageSmoothingQuality = 'high';
+            let dy = 0;
+
+            outCtx.drawImage(baseCanvas, minX, minY, cw, topSegH, 0, dy, cw, topSegH);
+            dy += topSegH;
+
+            outCtx.drawImage(
+              baseCanvas,
+              minX,
+              topBandStart,
+              cw,
+              topBandH,
+              0,
+              dy,
+              cw,
+              topBandH + extraTop
+            );
+            dy += topBandH + extraTop;
+
+            outCtx.drawImage(baseCanvas, minX, topBandEnd, cw, midSegH, 0, dy, cw, midSegH);
+            dy += midSegH;
+
+            outCtx.drawImage(
+              baseCanvas,
+              minX,
+              bottomBandStart,
+              cw,
+              bottomBandH,
+              0,
+              dy,
+              cw,
+              bottomBandH + extraBottom
+            );
+            dy += bottomBandH + extraBottom;
+
+            outCtx.drawImage(baseCanvas, minX, bottomBandEnd, cw, bottomSegH, 0, dy, cw, bottomSegH);
+
+            cachedVerseCartoucheUrl = outCanvas.toDataURL('image/png');
+            resolve(cachedVerseCartoucheUrl);
+            return;
+          }
+        }
+
+        cachedVerseCartoucheUrl = baseCanvas.toDataURL('image/png');
+        resolve(cachedVerseCartoucheUrl);
+      } catch {
+        resolve(null);
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = VERSE_CARTOUCHE_SRC;
+  });
+
+  return verseCartoucheLoadPromise;
+}
+
+export const VerseCartoucheOrnament: React.FC<{ className?: string }> = ({ className = '' }) => {
+  const [src, setSrc] = useState<string | null>(() => cachedVerseCartoucheUrl);
+
+  useEffect(() => {
+    if (src) return;
+    let active = true;
+    extractExpandedVerseCartouche().then((url) => {
+      if (active && url) {
+        setSrc(url);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [src]);
+
+  if (!src) {
+    return (
+      <img
+        src={VERSE_CARTOUCHE_SRC}
+        alt=""
+        aria-hidden="true"
+        className={`verse-cartouche-clip ${className}`}
+      />
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt=""
+      aria-hidden="true"
+      className={className}
+    />
+  );
 };

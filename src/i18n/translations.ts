@@ -145,6 +145,8 @@ export interface TranslationPack {
     sunriseNow: string;
     adhanNow: (name: string) => string;
     playingCustom: string;
+    playingBuiltinFajr: string;
+    playingBuiltinRegular: string;
     playingChime: string;
     playingDua: string;
     muted: string;
@@ -176,10 +178,15 @@ export interface TranslationPack {
     title: string;
     subtitle: string;
     testAdhan: string;
+    testFajrAdhan: string;
     regularTitle: string;
     regularSubtitle: string;
     fajrTitle: string;
     fajrSubtitle: string;
+    builtinRegularReady: string;
+    builtinRegularBadge: string;
+    builtinFajrReady: string;
+    builtinFajrBadge: string;
     savedLocally: string;
     noFileSelected: string;
     changeFile: string;
@@ -369,6 +376,8 @@ const AR_PACK: TranslationPack = {
     sunriseNow: 'حان الآن موعد الشروق',
     adhanNow: (name) => `حان الآن موعد أذان ${name}`,
     playingCustom: 'جاري تشغيل ملف الأذان المضاف من جهازك',
+    playingBuiltinFajr: 'جاري تشغيل أذان صلاة الفجر المدمج تلقائياً',
+    playingBuiltinRegular: 'جاري تشغيل الأذان المدمج تلقائياً',
     playingChime: 'جاري تشغيل نغمة التنبيه الافتراضية',
     playingDua: 'جاري قراءة دعاء ما بعد الأذان تلقائياً',
     muted: 'التنبيه الصوتي مكتوم',
@@ -400,10 +409,15 @@ const AR_PACK: TranslationPack = {
     title: 'صوت الأذان المخصص والتنبيهات',
     subtitle: 'اختر ملف الأذان المفضل لديك من ذاكرة الهاتف أو التلفاز ليُحفظ ويعمل تلقائياً عند دخول الوقت',
     testAdhan: 'تجربة شاشة الأذان الآن',
+    testFajrAdhan: 'تجربة أذان الفجر',
     regularTitle: 'الأذان العام (الظهر، العصر، المغرب، العشاء)',
-    regularSubtitle: 'يُشغّل عند دخول أوقات الصلوات الأربع (أو الفجر إذا لم يُحدد ملف خاص)',
-    fajrTitle: 'أذان الفجر (اختياري)',
-    fajrSubtitle: 'ملف مستقل لأذان الفجر',
+    regularSubtitle: 'يعمل تلقائياً بصوت الأذان المدمج عند دخول الصلوات الأربع (أو استبدله بملفك)',
+    fajrTitle: 'أذان صلاة الفجر',
+    fajrSubtitle: 'يعمل تلقائياً بصوت أذان الفجر المدمج عند دخول وقت الفجر (أو استبدله بملفك)',
+    builtinRegularReady: 'الأذان المدمج جاهز ويعمل تلقائياً للظهر والعصر والمغرب والعشاء.',
+    builtinRegularBadge: 'مفعّل تلقائياً',
+    builtinFajrReady: 'أذان صلاة الفجر المدمج جاهز ويعمل تلقائياً عند صلاة الفجر.',
+    builtinFajrBadge: 'مفعّل تلقائياً مع الفجر',
     savedLocally: 'محفوظ محلياً على الجهاز',
     noFileSelected: 'لم يتم اختيار ملف من الجهاز بعد (سيتم استخدام نغمة الأذان المدمجة).',
     changeFile: 'تغيير ملف الأذان',
@@ -607,6 +621,8 @@ const EN_PACK: TranslationPack = {
     sunriseNow: 'Sunrise Time Now',
     adhanNow: (name) => `Time for ${name} Adhan`,
     playingCustom: 'Playing your custom device Adhan audio',
+    playingBuiltinFajr: 'Playing built-in Fajr Adhan automatically',
+    playingBuiltinRegular: 'Playing built-in Adhan automatically',
     playingChime: 'Playing built-in Adhan chime',
     playingDua: 'Now reciting the post-Adhan Dua automatically',
     muted: 'Audio alert is muted',
@@ -638,10 +654,15 @@ const EN_PACK: TranslationPack = {
     title: 'Custom Adhan Audio & Alerts',
     subtitle: 'Upload your own Adhan audio file from device storage to play automatically at prayer times',
     testAdhan: 'Test Adhan Screen',
+    testFajrAdhan: 'Test Fajr Adhan',
     regularTitle: 'General Adhan (Dhuhr, Asr, Maghrib, Isha)',
-    regularSubtitle: 'Plays for daily prayers (and Fajr if no separate Fajr file is set)',
-    fajrTitle: 'Fajr Adhan (Optional)',
-    fajrSubtitle: 'Dedicated audio file for Fajr prayer',
+    regularSubtitle: 'Plays automatically with the built-in Adhan for Dhuhr, Asr, Maghrib & Isha (or upload your own)',
+    fajrTitle: 'Fajr Adhan',
+    fajrSubtitle: 'Plays automatically with the built-in Fajr Adhan at Fajr time (or upload your own)',
+    builtinRegularReady: 'Built-in Adhan is ready and plays automatically for Dhuhr, Asr, Maghrib & Isha.',
+    builtinRegularBadge: 'Auto (Daily)',
+    builtinFajrReady: 'Built-in Fajr Adhan is ready and plays automatically at Fajr.',
+    builtinFajrBadge: 'Auto at Fajr',
     savedLocally: 'Saved locally on device',
     noFileSelected: 'No file selected yet (built-in chime will play).',
     changeFile: 'Change Adhan File',
@@ -848,6 +869,8 @@ const FR_PACK: TranslationPack = {
     sunriseNow: 'C’est l’heure du lever du soleil',
     adhanNow: (name) => `C’est l’heure de l’Adhan : ${name}`,
     playingCustom: 'Lecture de votre fichier Adhan enregistré',
+    playingBuiltinFajr: 'Lecture automatique de l’Adhan du Fajr intégré',
+    playingBuiltinRegular: 'Lecture automatique de l’Adhan intégré',
     playingChime: 'Lecture de la sonnerie intégrée',
     playingDua: 'Lecture automatique de la Doua après l’Adhan',
     muted: 'Le son est coupé',
@@ -879,10 +902,15 @@ const FR_PACK: TranslationPack = {
     title: 'Audio Adhan personnalisé et alertes',
     subtitle: 'Ajoutez votre fichier audio d’Adhan depuis l’appareil pour le lire automatiquement',
     testAdhan: 'Tester l’écran Adhan',
+    testFajrAdhan: 'Tester l’Adhan du Fajr',
     regularTitle: 'Adhan général (Dhuhr, Asr, Maghrib, Isha)',
-    regularSubtitle: 'Joué pour les 4 prières (et Fajr si aucun fichier Fajr n’est défini)',
-    fajrTitle: 'Adhan du Fajr (optionnel)',
-    fajrSubtitle: 'Fichier audio spécifique pour le Fajr',
+    regularSubtitle: 'Joué automatiquement avec l’Adhan intégré pour Dhuhr, Asr, Maghrib et Isha (ou importez le vôtre)',
+    fajrTitle: 'Adhan du Fajr',
+    fajrSubtitle: 'Joué automatiquement avec l’Adhan du Fajr intégré (ou importez votre fichier)',
+    builtinRegularReady: 'L’Adhan intégré est prêt et s’active automatiquement pour Dhuhr, Asr, Maghrib et Isha.',
+    builtinRegularBadge: 'Auto (4 prières)',
+    builtinFajrReady: 'L’Adhan du Fajr intégré est prêt et s’active automatiquement au Fajr.',
+    builtinFajrBadge: 'Auto au Fajr',
     savedLocally: 'Enregistré localement sur l’appareil',
     noFileSelected: 'Aucun fichier choisi (sonnerie intégrée par défaut).',
     changeFile: 'Changer le fichier',

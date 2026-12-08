@@ -28,6 +28,7 @@ interface NotificationsViewProps {
   onDeleteAudio: (slot: AudioSlot) => Promise<void>;
   onTogglePreviewAudio: (slot: AudioSlot) => void;
   onTriggerTestAdhan: () => void;
+  onTriggerTestFajrAdhan: () => void;
 }
 
 const PRAYER_LIST: PrayerKey[] = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
@@ -42,6 +43,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
   onDeleteAudio,
   onTogglePreviewAudio,
   onTriggerTestAdhan,
+  onTriggerTestFajrAdhan,
 }) => {
   const regularInputRef = useRef<HTMLInputElement | null>(null);
   const fajrInputRef = useRef<HTMLInputElement | null>(null);
@@ -124,6 +126,20 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                 </div>
               </div>
             </div>
+          ) : slot === 'fajr' ? (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-[#F8E4A0] font-medium">{t.builtinFajrReady}</div>
+              <span className="rounded-lg border border-[#F3D478]/65 bg-[#0D3E33] px-2.5 py-0.5 text-[11px] font-bold text-[#F3D478]">
+                {t.builtinFajrBadge}
+              </span>
+            </div>
+          ) : slot === 'regular' ? (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-[#F8E4A0] font-medium">{t.builtinRegularReady}</div>
+              <span className="rounded-lg border border-[#F3D478]/65 bg-[#0D3E33] px-2.5 py-0.5 text-[11px] font-bold text-[#F3D478]">
+                {t.builtinRegularBadge}
+              </span>
+            </div>
           ) : (
             <div className="text-[#B7C9C3]">{t.noFileSelected}</div>
           )}
@@ -187,15 +203,27 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
             <p className="text-xs sm:text-sm text-[#B7C9C3] mt-1">{t.subtitle}</p>
           </div>
 
-          <button
-            type="button"
-            data-tv-focusable="true"
-            onClick={onTriggerTestAdhan}
-            className="min-h-[46px] px-5 py-2.5 rounded-xl border-2 border-[#F3D478] bg-[#D4AF37]/15 text-[#F8E4A0] text-sm font-bold flex items-center gap-2 hover:bg-[#D4AF37]/25 hover:border-[#FFF1B8] transition-colors cursor-pointer self-start sm:self-auto"
-          >
-            <Play className="w-4 h-4" />
-            <span>{t.testAdhan}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+            <button
+              type="button"
+              data-tv-focusable="true"
+              onClick={onTriggerTestFajrAdhan}
+              className="min-h-[46px] px-4 py-2.5 rounded-xl border-2 border-[#FFF1B8] bg-gradient-to-l from-[#F3D478] to-[#C89B3C] text-[#051E19] text-sm font-bold flex items-center gap-2 hover:brightness-105 transition-all cursor-pointer"
+            >
+              <Play className="w-4 h-4" />
+              <span>{t.testFajrAdhan}</span>
+            </button>
+
+            <button
+              type="button"
+              data-tv-focusable="true"
+              onClick={onTriggerTestAdhan}
+              className="min-h-[46px] px-5 py-2.5 rounded-xl border-2 border-[#F3D478] bg-[#D4AF37]/15 text-[#F8E4A0] text-sm font-bold flex items-center gap-2 hover:bg-[#D4AF37]/25 hover:border-[#FFF1B8] transition-colors cursor-pointer"
+            >
+              <Play className="w-4 h-4" />
+              <span>{t.testAdhan}</span>
+            </button>
+          </div>
         </div>
 
         {uploadStatus && (

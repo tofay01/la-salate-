@@ -1,9 +1,11 @@
 {
+  "id": "/",
   "name": "صــلاة المــسلم",
-  "short_name": "صــلاة المــسلم",
+  "short_name": "صلاة المسلم",
   "description": "شاشة توقف إسلامية لمواقيت الصلاة والشروق والقبلة والأذان المخصص",
   "start_url": "/",
-  "display": "fullscreen",
+  "scope": "/",
+  "display": "standalone",
   "orientation": "any",
   "background_color": "#051E19",
   "theme_color": "#06241E",
@@ -11,10 +13,22 @@
   "dir": "rtl",
   "icons": [
     {
-      "src": "/assets/aistudio/89eaa2cc-f338-4c1f-b4a5-362bfa6146ac_cf46e49d.webp",
+      "src": "/icons/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/pwa-512x512.png",
       "sizes": "512x512",
-      "type": "image/webp",
-      "purpose": "any maskable"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

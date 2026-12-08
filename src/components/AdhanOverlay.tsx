@@ -11,7 +11,7 @@ interface AdhanOverlayProps {
   prayerName: string;
   prayerKey: PrayerKey;
   cityName: string;
-  audioSource: 'custom' | 'chime' | 'silent';
+  audioSource: 'custom' | 'builtin-fajr' | 'builtin-regular' | 'chime' | 'silent';
   showDua: boolean;
   isDuaStage?: boolean;
   onStop: () => void;
@@ -50,7 +50,7 @@ export const AdhanOverlay: React.FC<AdhanOverlayProps> = ({
         <OrnamentalCorner className="w-9 h-9 absolute bottom-3 left-3 -rotate-90" />
 
         <div className="flex flex-col items-center gap-4">
-          <MosqueBrandEmblem className="w-14 h-14" />
+          <MosqueBrandEmblem className="w-24 h-22" />
 
           <div className="text-sm sm:text-base text-[#D4AF37]">{cityName}</div>
 
@@ -69,6 +69,10 @@ export const AdhanOverlay: React.FC<AdhanOverlayProps> = ({
                 ? t.playingDua
                 : audioSource === 'custom'
                 ? t.playingCustom
+                : audioSource === 'builtin-fajr'
+                ? t.playingBuiltinFajr
+                : audioSource === 'builtin-regular'
+                ? t.playingBuiltinRegular
                 : audioSource === 'chime'
                 ? t.playingChime
                 : t.muted}
