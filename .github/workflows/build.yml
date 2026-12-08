@@ -63,11 +63,11 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
-      - name: Configure Android Phone & TV Manifest
-        run: node scripts/configure-android.mjs
-
       - name: Sync web assets to Android
         run: npx cap sync android
+
+      - name: Configure Android Phone & TV Manifest
+        run: node scripts/configure-android.mjs
 
       - name: Build Android APK (Debug)
         run: |
