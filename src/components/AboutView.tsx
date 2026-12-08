@@ -11,7 +11,7 @@ export const AboutView: React.FC<{ lang: ResolvedLanguage }> = ({ lang }) => {
     <div className="w-full max-w-5xl mx-auto space-y-5">
       <div className="rounded-3xl border-2 border-[#F3D478] bg-[#072720]/85 backdrop-blur-md p-6 sm:p-8 space-y-6 shadow-[0_0_20px_rgba(243,212,120,0.18)]">
         <div className="flex flex-col sm:flex-row sm:items-center gap-4 border-b border-[#D4AF37]/25 pb-5">
-          <MosqueBrandEmblem className="w-20 h-18 shrink-0" />
+          <MosqueBrandEmblem className="w-[108px] h-[100px] sm:w-[124px] sm:h-[116px] shrink-0" />
           <div>
             <h2 className="text-2xl font-bold text-[#F8E4A0]">{t.title}</h2>
             <p className="text-sm text-[#B7C9C3] mt-1">{t.subtitle}</p>

@@ -425,6 +425,15 @@ export function computePrayerSchedule(
     isPassed: !isSunriseUpcomingToday,
   };
 
+  // Compute Jumuah time (today's Dhuhr if Friday, otherwise upcoming Friday's Dhuhr)
+  const dayOfWeek = now.getDay(); // 5 = Friday
+  const daysUntilFriday = (5 - dayOfWeek + 7) % 7;
+  const targetFriday =
+    daysUntilFriday === 0 ? now : new Date(now.getTime() + daysUntilFriday * 86400000);
+  const fridayTimes =
+    daysUntilFriday === 0 ? todayTimes : new PrayerTimes(coordinates, targetFriday, params);
+  const jumuahFormattedTime = formatPrayerClock(fridayTimes.dhuhr, use24Hour, lang);
+
   const remainingMs = Math.max(0, nextPrayerEntry.time.getTime() - nowMs);
   const span = Math.max(1, nextPrayerEntry.time.getTime() - previousPrayerTime.getTime());
   const elapsed = Math.max(0, nowMs - previousPrayerTime.getTime());
@@ -437,6 +446,7 @@ export function computePrayerSchedule(
     entries,
     nextPrayer: nextPrayerEntry,
     sunriseEntry,
+    jumuahFormattedTime,
     previousPrayerTime,
     remainingMs,
     sunriseRemainingMs,

@@ -116,6 +116,8 @@ export interface TranslationPack {
     upcomingLabel: string;
     sunriseTitle: string;
     nextSunriseAfter: (dur: string) => string;
+    jumuahTitle: string;
+    qiblaShort: string;
     tabVerse: string;
     tabHadith: string;
     tabDua: string;
@@ -151,6 +153,10 @@ export interface TranslationPack {
     playingDua: string;
     muted: string;
     duaTitle: string;
+    verseTitle: string;
+    verseSubtitle: string;
+    showVerseButton: string;
+    backHomeButton: string;
     stopButton: string;
   };
   qibla: {
@@ -345,8 +351,10 @@ const AR_PACK: TranslationPack = {
       isSunrise ? 'الزمن المتبقي للشروق' : `الزمن المتبقي لصلاة ${name}`,
     afterDuration: (dur) => `بعد ${dur}`,
     upcomingLabel: 'الوقت القادم',
-    sunriseTitle: 'موعد الشروق',
+    sunriseTitle: 'الشروق',
     nextSunriseAfter: (dur) => `الشروق القادم بعد ${dur}`,
+    jumuahTitle: 'الجمعة',
+    qiblaShort: 'القبلة',
     tabVerse: 'آية اليوم',
     tabHadith: 'حديث نبوي',
     tabDua: 'دعاء الأذان',
@@ -382,6 +390,10 @@ const AR_PACK: TranslationPack = {
     playingDua: 'جاري قراءة دعاء ما بعد الأذان تلقائياً',
     muted: 'التنبيه الصوتي مكتوم',
     duaTitle: 'دعاء بعد الأذان',
+    verseTitle: 'آية اليوم',
+    verseSubtitle: 'تأمل في كتاب الله بعد دعاء الأذان',
+    showVerseButton: 'عرض آية اليوم',
+    backHomeButton: 'العودة للشاشة الرئيسية',
     stopButton: 'إيقاف الأذان والعودة للشاشة',
   },
   qibla: {
@@ -590,8 +602,10 @@ const EN_PACK: TranslationPack = {
       isSunrise ? 'Time Remaining for Sunrise' : `Time Remaining for ${name}`,
     afterDuration: (dur) => `In ${dur}`,
     upcomingLabel: 'Next',
-    sunriseTitle: 'Sunrise Time',
+    sunriseTitle: 'Shurûq',
     nextSunriseAfter: (dur) => `Next sunrise in ${dur}`,
+    jumuahTitle: 'Jumuah',
+    qiblaShort: 'Qibla',
     tabVerse: 'Daily Verse',
     tabHadith: 'Hadith',
     tabDua: 'Adhan Dua',
@@ -627,6 +641,10 @@ const EN_PACK: TranslationPack = {
     playingDua: 'Now reciting the post-Adhan Dua automatically',
     muted: 'Audio alert is muted',
     duaTitle: 'Dua After Adhan',
+    verseTitle: 'Daily Verse',
+    verseSubtitle: 'Reflection from the Holy Quran after the Adhan Dua',
+    showVerseButton: 'View Daily Verse',
+    backHomeButton: 'Return to Main Screen',
     stopButton: 'Stop Adhan & Return',
   },
   qibla: {
@@ -838,8 +856,10 @@ const FR_PACK: TranslationPack = {
       isSunrise ? 'Temps restant avant le lever' : `Temps restant pour ${name}`,
     afterDuration: (dur) => `Dans ${dur}`,
     upcomingLabel: 'Prochaine',
-    sunriseTitle: 'Lever du soleil',
+    sunriseTitle: 'Chourouk',
     nextSunriseAfter: (dur) => `Prochain lever dans ${dur}`,
+    jumuahTitle: 'Jumu’a',
+    qiblaShort: 'Qibla',
     tabVerse: 'Verset du jour',
     tabHadith: 'Hadith',
     tabDua: 'Doua Adhan',
@@ -875,6 +895,10 @@ const FR_PACK: TranslationPack = {
     playingDua: 'Lecture automatique de la Doua après l’Adhan',
     muted: 'Le son est coupé',
     duaTitle: 'Doua après l’Adhan',
+    verseTitle: 'Verset du jour',
+    verseSubtitle: 'Méditation du Saint Coran après la Doua de l’Adhan',
+    showVerseButton: 'Voir le verset du jour',
+    backHomeButton: 'Retour à l’écran principal',
     stopButton: 'Arrêter et revenir',
   },
   qibla: {

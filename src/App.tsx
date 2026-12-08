@@ -15,7 +15,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { AboutView } from './components/AboutView';
-import { AdhanOverlay } from './components/AdhanOverlay';
+import { AdhanOverlay, AdhanOverlayStage } from './components/AdhanOverlay';
 import { BottomTicker } from './components/BottomTicker';
 import { CityModal } from './components/CityModal';
 import { BasmalaPlaque, MosqueBrandEmblem } from './components/IslamicArtwork';
@@ -136,17 +136,18 @@ export default function App() {
     prayerKey: PrayerKey;
     prayerName: string;
     audioSource: 'custom' | 'builtin-fajr' | 'builtin-regular' | 'chime' | 'silent';
-    isDuaStage: boolean;
+    stage: AdhanOverlayStage;
   }>({
     isOpen: false,
     prayerKey: 'dhuhr',
     prayerName: 'الظهر',
     audioSource: 'chime',
-    isDuaStage: false,
+    stage: 'adhan',
   });
 
   const audioControllerRef = useRef<AdhanAudioController | null>(null);
   const adhanSessionIdRef = useRef<number>(0);
+  const adhanStageTimerRef = useRef<number | null>(null);
   const quranAudioRef = useRef<HTMLAudioElement | null>(null);
   const quranObjectUrlRef = useRef<string | null>(null);
   const activeQuranSourceKeyRef = useRef<string>('');
@@ -410,6 +411,10 @@ export default function App() {
   // Cleanup Quran & Adhan Dua audio on unmount
   useEffect(() => {
     return () => {
+      if (adhanStageTimerRef.current !== null) {
+        window.clearTimeout(adhanStageTimerRef.current);
+        adhanStageTimerRef.current = null;
+      }
       stopAdhanDua();
       if (quranAudioRef.current) {
         quranAudioRef.current.pause();
@@ -504,32 +509,57 @@ export default function App() {
     [now, settings.city, settings.calculationMethod, settings.madhab, settings.use24Hour, resolvedLang]
   );
 
-  // Trigger Adhan Playback & Overlay (auto-plays written & spoken Adhan Dua upon completion)
+  const clearAdhanStageTimer = useCallback(() => {
+    if (adhanStageTimerRef.current !== null) {
+      window.clearTimeout(adhanStageTimerRef.current);
+      adhanStageTimerRef.current = null;
+    }
+  }, []);
+
+  // Trigger Adhan Playback & Overlay (Adhan -> Post-Adhan Dua -> Prominent Daily Verse Window)
   const triggerAdhan = useCallback(
     async (prayerKey: PrayerKey) => {
       const prayerName = t.prayers[prayerKey];
       const slot: AudioSlot = prayerKey === 'fajr' ? 'fajr' : 'regular';
       const sessionId = ++adhanSessionIdRef.current;
 
-      // Pause Quran recitation and any prior Adhan Dua so Adhan plays clearly
+      // Pause Quran recitation and any prior Adhan Dua / stage timers so Adhan plays clearly
+      clearAdhanStageTimer();
       pauseQuran();
       stopAdhanDua();
       setPreviewPlayingSlot(null);
+
+      const enterDuaStage = () => {
+        if (adhanSessionIdRef.current !== sessionId) return;
+        const duaStartedAt = Date.now();
+        setAdhanOverlayState((prev) => (prev.isOpen ? { ...prev, stage: 'dua' } : prev));
+
+        const scheduleVerseAfterMinimumDua = () => {
+          const remainingMinMs = Math.max(0, 7000 - (Date.now() - duaStartedAt));
+          clearAdhanStageTimer();
+          adhanStageTimerRef.current = window.setTimeout(() => {
+            if (adhanSessionIdRef.current !== sessionId) return;
+            setAdhanOverlayState((prev) => (prev.isOpen ? { ...prev, stage: 'verse' } : prev));
+          }, remainingMinMs);
+        };
+
+        if (settingsRef.current.enableSound) {
+          speakAdhanDua(ADHAN_DUA.mainDua, settingsRef.current.adhanVolume, scheduleVerseAfterMinimumDua);
+        } else {
+          clearAdhanStageTimer();
+          adhanStageTimerRef.current = window.setTimeout(() => {
+            if (adhanSessionIdRef.current !== sessionId) return;
+            setAdhanOverlayState((prev) => (prev.isOpen ? { ...prev, stage: 'verse' } : prev));
+          }, 8000);
+        }
+      };
 
       let source: 'custom' | 'builtin-fajr' | 'builtin-regular' | 'chime' | 'silent' = 'silent';
       if (settings.enableSound && audioControllerRef.current) {
         if (prayerKey === 'sunrise') {
           source = audioControllerRef.current.playChime(settings.adhanVolume);
         } else {
-          source = await audioControllerRef.current.play(slot, settings.adhanVolume, () => {
-            if (adhanSessionIdRef.current !== sessionId) return;
-            setAdhanOverlayState((prev) =>
-              prev.isOpen ? { ...prev, isDuaStage: true } : prev
-            );
-            if (settingsRef.current.enableSound) {
-              speakAdhanDua(ADHAN_DUA.mainDua, settingsRef.current.adhanVolume);
-            }
-          });
+          source = await audioControllerRef.current.play(slot, settings.adhanVolume, enterDuaStage);
         }
       }
 
@@ -538,8 +568,13 @@ export default function App() {
         prayerKey,
         prayerName,
         audioSource: source,
-        isDuaStage: false,
+        stage: 'adhan',
       });
+
+      if (source === 'silent' && prayerKey !== 'sunrise') {
+        clearAdhanStageTimer();
+        adhanStageTimerRef.current = window.setTimeout(enterDuaStage, 4500);
+      }
 
       if (
         settings.enableNotifications &&
@@ -564,6 +599,7 @@ export default function App() {
       settings.adhanVolume,
       settings.enableNotifications,
       cityLabel.name,
+      clearAdhanStageTimer,
       pauseQuran,
     ]
   );
@@ -590,13 +626,22 @@ export default function App() {
     audioControllerRef.current?.setVolume(settings.adhanVolume);
   }, [settings.adhanVolume]);
 
+  const handleAdvanceToVerse = useCallback(() => {
+    adhanSessionIdRef.current += 1;
+    clearAdhanStageTimer();
+    audioControllerRef.current?.stop();
+    stopAdhanDua();
+    setAdhanOverlayState((prev) => (prev.isOpen ? { ...prev, stage: 'verse' } : prev));
+  }, [clearAdhanStageTimer]);
+
   const handleStopAdhan = useCallback(() => {
     adhanSessionIdRef.current += 1;
+    clearAdhanStageTimer();
     audioControllerRef.current?.stop();
     stopAdhanDua();
     setPreviewPlayingSlot(null);
-    setAdhanOverlayState((prev) => ({ ...prev, isOpen: false, isDuaStage: false }));
-  }, []);
+    setAdhanOverlayState((prev) => ({ ...prev, isOpen: false, stage: 'adhan' }));
+  }, [clearAdhanStageTimer]);
 
   const handleTogglePreviewAudio = useCallback(
     async (slot: AudioSlot) => {
@@ -787,17 +832,17 @@ export default function App() {
       />
 
       {/* TOP BAR */}
-      <header className="relative z-20 w-full max-w-[1720px] mx-auto px-4 sm:px-6 tv:px-6 pt-1.5 pb-1 flex items-center justify-between gap-2 sm:gap-3 shrink-0">
-        <div className="flex items-center gap-2.5 shrink-0">
-          <MosqueBrandEmblem className="w-11 h-10 tv:w-14 tv:h-12" />
-          <h1 className="text-lg sm:text-xl tv:text-2xl font-bold text-[#F8E4A0] whitespace-nowrap">
+      <header className="relative z-20 w-full max-w-[1720px] mx-auto px-4 sm:px-6 tv:px-6 pt-1 pb-0.5 flex items-center justify-between gap-2 sm:gap-3 shrink-0">
+        <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+          <MosqueBrandEmblem className="w-[70px] h-[66px] sm:w-[86px] sm:h-[80px] tv:w-[100px] tv:h-[94px] lg:w-[120px] lg:h-[112px] xl:w-[140px] xl:h-[130px]" />
+          <h1 className="text-lg sm:text-xl tv:text-2xl lg:text-3xl font-bold text-[#F8E4A0] whitespace-nowrap">
             {t.appTitle}
           </h1>
         </div>
 
-        {/* Golden Basmala Between App Title & GPS Button (Borderless & Scaled Proportionally) */}
+        {/* Golden Basmala Between App Title & GPS Button (Enlarged & Borderless) */}
         <div className="hidden sm:flex flex-1 min-w-0 items-center justify-center px-2 lg:px-4 pointer-events-none">
-          <BasmalaPlaque className="h-[74px] tv:h-[84px] lg:h-[102px] xl:h-[118px] w-auto max-w-full object-contain drop-shadow-[0_2px_10px_rgba(243,212,120,0.3)] select-none" />
+          <BasmalaPlaque className="h-[102px] tv:h-[116px] lg:h-[144px] xl:h-[170px] w-auto max-w-full object-contain drop-shadow-[0_3px_14px_rgba(243,212,120,0.38)] select-none" />
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
@@ -906,8 +951,8 @@ export default function App() {
       </header>
 
       {/* Mobile Basmala Strip (below top bar on narrow phones < 640px) */}
-      <div className="sm:hidden relative z-20 flex items-center justify-center -mt-0.5 pb-1 px-4 pointer-events-none shrink-0">
-        <BasmalaPlaque className="h-[82px] w-auto max-w-[90vw] object-contain drop-shadow-[0_2px_10px_rgba(243,212,120,0.3)] select-none" />
+      <div className="sm:hidden relative z-20 flex items-center justify-center -mt-0.5 pb-1 px-3 pointer-events-none shrink-0">
+        <BasmalaPlaque className="h-[112px] w-auto max-w-[96vw] object-contain drop-shadow-[0_3px_14px_rgba(243,212,120,0.38)] select-none" />
       </div>
 
       {/* MAIN SHELL */}
@@ -1055,13 +1100,15 @@ export default function App() {
 
       <AdhanOverlay
         isOpen={adhanOverlayState.isOpen}
+        now={now}
         lang={resolvedLang}
         prayerKey={adhanOverlayState.prayerKey}
         prayerName={adhanOverlayState.prayerName}
         cityName={cityLabel.name}
         audioSource={adhanOverlayState.audioSource}
         showDua={settings.showAdhanDuaOverlay}
-        isDuaStage={adhanOverlayState.isDuaStage}
+        stage={adhanOverlayState.stage}
+        onAdvanceToVerse={handleAdvanceToVerse}
         onStop={handleStopAdhan}
       />
     </div>

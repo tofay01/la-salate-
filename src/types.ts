@@ -48,6 +48,7 @@ export interface PrayerScheduleSummary {
   entries: PrayerEntry[];
   nextPrayer: PrayerEntry;
   sunriseEntry: PrayerEntry;
+  jumuahFormattedTime: string;
   previousPrayerTime: Date;
   remainingMs: number;
   sunriseRemainingMs: number;
