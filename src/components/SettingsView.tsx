@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import {
   Clock,
   Globe,
@@ -49,6 +49,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const t = pack.settings;
   const isRtl = lang === 'ar';
   const cityLabel = getCityDisplayName(settings.city, lang);
+  const textColorInputRef = useRef<HTMLInputElement | null>(null);
+  const bgColorInputRef = useRef<HTMLInputElement | null>(null);
 
   const languageOptions: { id: AppLanguage; label: string }[] = [
     { id: 'auto', label: t.languageAuto },
@@ -137,8 +139,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </div>
 
-        {/* Madhab & Time Format */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-[#D4AF37]/15">
+        {/* Madhab & Hijri Offset (Uniform Single-Row Cards) */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-[#D4AF37]/15">
           <div className="rounded-2xl border-2 border-[#F3D478]/85 bg-[#051E19]/70 p-4 space-y-2.5">
             <div className="text-sm font-bold text-[#F6F2E7]">{t.madhabHeading}</div>
             <div className="grid grid-cols-3 gap-2">
@@ -146,7 +148,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="button"
                 data-tv-focusable="true"
                 onClick={() => onUpdateSettings({ madhab: 'shafi' })}
-                className={`min-h-[44px] rounded-xl border-2 px-2 text-xs font-bold transition-colors cursor-pointer ${
+                className={`min-h-[46px] rounded-xl border-2 px-2 text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
                   settings.madhab === 'shafi'
                     ? 'border-[#FFF1B8] bg-[#D4AF37]/25 text-[#F8E4A0]'
                     : 'border-[#F3D478]/70 bg-[#082922] text-[#A8C0B8] hover:border-[#F3D478]'
@@ -158,7 +160,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="button"
                 data-tv-focusable="true"
                 onClick={() => onUpdateSettings({ madhab: 'maliki' })}
-                className={`min-h-[44px] rounded-xl border-2 px-2 text-xs font-bold transition-colors cursor-pointer ${
+                className={`min-h-[46px] rounded-xl border-2 px-2 text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
                   settings.madhab === 'maliki'
                     ? 'border-[#FFF1B8] bg-[#D4AF37]/25 text-[#F8E4A0]'
                     : 'border-[#F3D478]/70 bg-[#082922] text-[#A8C0B8] hover:border-[#F3D478]'
@@ -170,7 +172,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="button"
                 data-tv-focusable="true"
                 onClick={() => onUpdateSettings({ madhab: 'hanafi' })}
-                className={`min-h-[44px] rounded-xl border-2 px-2 text-xs font-bold transition-colors cursor-pointer ${
+                className={`min-h-[46px] rounded-xl border-2 px-2 text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
                   settings.madhab === 'hanafi'
                     ? 'border-[#FFF1B8] bg-[#D4AF37]/25 text-[#F8E4A0]'
                     : 'border-[#F3D478]/70 bg-[#082922] text-[#A8C0B8] hover:border-[#F3D478]'
@@ -182,56 +184,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           <div className="rounded-2xl border-2 border-[#F3D478]/85 bg-[#051E19]/70 p-4 space-y-2.5">
-            <div className="text-sm font-bold text-[#F6F2E7] flex items-center gap-2">
-              <Clock className="w-4 h-4 text-[#D4AF37]" />
-              <span>{t.clockHeading}</span>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                data-tv-focusable="true"
-                onClick={() => onUpdateSettings({ use24Hour: true })}
-                className={`min-h-[44px] rounded-xl border-2 text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
-                  settings.use24Hour
-                    ? 'border-[#FFF1B8] bg-[#D4AF37]/25 text-[#F8E4A0]'
-                    : 'border-[#F3D478]/70 bg-[#082922] text-[#A8C0B8] hover:border-[#F3D478]'
-                }`}
-              >
-                {t.format24}
-              </button>
-              <button
-                type="button"
-                data-tv-focusable="true"
-                onClick={() => onUpdateSettings({ use24Hour: false })}
-                className={`min-h-[44px] rounded-xl border-2 text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
-                  !settings.use24Hour
-                    ? 'border-[#FFF1B8] bg-[#D4AF37]/25 text-[#F8E4A0]'
-                    : 'border-[#F3D478]/70 bg-[#082922] text-[#A8C0B8] hover:border-[#F3D478]'
-                }`}
-              >
-                {t.format12}
-              </button>
-            </div>
-            <button
-              type="button"
-              data-tv-focusable="true"
-              onClick={() => onUpdateSettings({ showSeconds: !settings.showSeconds })}
-              className="w-full min-h-[42px] rounded-xl border-2 border-[#F3D478]/85 bg-[#082922] text-xs sm:text-sm text-[#F6F2E7] hover:border-[#FFF1B8] transition-colors cursor-pointer"
-            >
-              {settings.showSeconds ? t.secondsOn : t.secondsOff}
-            </button>
-          </div>
-
-          <div className="rounded-2xl border-2 border-[#F3D478]/85 bg-[#051E19]/70 p-4 space-y-2.5">
             <div className="text-sm font-bold text-[#F6F2E7]">{t.hijriHeading}</div>
-            <div className="flex items-center justify-between gap-2 pt-1">
+            <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
                 data-tv-focusable="true"
                 onClick={() =>
                   onUpdateSettings({ hijriOffset: Math.max(-2, settings.hijriOffset - 1) })
                 }
-                className="min-h-[44px] min-w-[44px] rounded-xl border-2 border-[#F3D478] bg-[#092E26] text-lg font-bold text-[#F3D478] hover:border-[#FFF1B8] cursor-pointer"
+                className="min-h-[46px] min-w-[52px] rounded-xl border-2 border-[#F3D478] bg-[#092E26] text-lg font-bold text-[#F3D478] hover:border-[#FFF1B8] cursor-pointer"
                 aria-label="Decrease Hijri day"
               >
                 -
@@ -245,12 +206,58 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 onClick={() =>
                   onUpdateSettings({ hijriOffset: Math.min(2, settings.hijriOffset + 1) })
                 }
-                className="min-h-[44px] min-w-[44px] rounded-xl border-2 border-[#F3D478] bg-[#092E26] text-lg font-bold text-[#F3D478] hover:border-[#FFF1B8] cursor-pointer"
+                className="min-h-[46px] min-w-[52px] rounded-xl border-2 border-[#F3D478] bg-[#092E26] text-lg font-bold text-[#F3D478] hover:border-[#FFF1B8] cursor-pointer"
                 aria-label="Increase Hijri day"
               >
                 +
               </button>
             </div>
+          </div>
+        </div>
+
+        {/* Clock Display Format (Clean 3-Button Row) */}
+        <div className="rounded-2xl border-2 border-[#F3D478]/85 bg-[#051E19]/70 p-4 space-y-2.5">
+          <div className="text-sm font-bold text-[#F6F2E7] flex items-center gap-2">
+            <Clock className="w-4 h-4 text-[#D4AF37]" />
+            <span>{t.clockHeading}</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <button
+              type="button"
+              data-tv-focusable="true"
+              onClick={() => onUpdateSettings({ use24Hour: true })}
+              className={`min-h-[46px] rounded-xl border-2 text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
+                settings.use24Hour
+                  ? 'border-[#FFF1B8] bg-[#D4AF37]/25 text-[#F8E4A0]'
+                  : 'border-[#F3D478]/70 bg-[#082922] text-[#A8C0B8] hover:border-[#F3D478]'
+              }`}
+            >
+              {t.format24}
+            </button>
+            <button
+              type="button"
+              data-tv-focusable="true"
+              onClick={() => onUpdateSettings({ use24Hour: false })}
+              className={`min-h-[46px] rounded-xl border-2 text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
+                !settings.use24Hour
+                  ? 'border-[#FFF1B8] bg-[#D4AF37]/25 text-[#F8E4A0]'
+                  : 'border-[#F3D478]/70 bg-[#082922] text-[#A8C0B8] hover:border-[#F3D478]'
+              }`}
+            >
+              {t.format12}
+            </button>
+            <button
+              type="button"
+              data-tv-focusable="true"
+              onClick={() => onUpdateSettings({ showSeconds: !settings.showSeconds })}
+              className={`min-h-[46px] rounded-xl border-2 text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
+                settings.showSeconds
+                  ? 'border-[#FFF1B8] bg-[#D4AF37]/25 text-[#F8E4A0]'
+                  : 'border-[#F3D478]/70 bg-[#082922] text-[#F6F2E7] hover:border-[#FFF1B8]'
+              }`}
+            >
+              {settings.showSeconds ? t.secondsOn : t.secondsOff}
+            </button>
           </div>
         </div>
       </div>
@@ -443,15 +450,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </div>
 
-        {/* Font Color & Background Color Pickers */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+        {/* Font Color & Background Color Pickers (Stacked Cleanly for Linear TV D-Pad Navigation) */}
+        <div className="space-y-3.5 pt-1">
           {/* Font Color */}
           <div className="rounded-2xl border-2 border-[#F3D478]/85 bg-[#051E19]/70 p-4 space-y-3">
             <div className="text-sm font-bold text-[#F6F2E7] flex items-center gap-2">
               <Palette className="w-4 h-4 text-[#D4AF37]" />
               <span>{t.tickerTextColorLabel}</span>
             </div>
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-3">
               {[
                 { hex: '#F6F2E7', cls: 'bg-[#F6F2E7]' },
                 { hex: '#F8E4A0', cls: 'bg-[#F8E4A0]' },
@@ -468,7 +475,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     data-tv-focusable="true"
                     onClick={() => onUpdateSettings({ tickerTextColor: sw.hex })}
                     aria-label={sw.hex}
-                    className={`w-9 h-9 rounded-full border-2 cursor-pointer transition-transform ${sw.cls} ${
+                    className={`w-10 h-10 rounded-full border-2 cursor-pointer transition-transform ${sw.cls} ${
                       selected
                         ? 'border-[#FFF1B8] ring-2 ring-[#F3D478] scale-110'
                         : 'border-[#F3D478]/60 hover:scale-105'
@@ -477,16 +484,27 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 );
               })}
 
-              <label className="min-h-[38px] px-3 rounded-xl border-2 border-[#F3D478] bg-[#082922] text-xs font-bold text-[#F8E4A0] flex items-center gap-2 cursor-pointer hover:border-[#FFF1B8]">
-                <input
-                  type="color"
-                  value={settings.tickerTextColor}
-                  onChange={(e) => onUpdateSettings({ tickerTextColor: e.target.value })}
-                  className="w-6 h-6 rounded border-0 bg-transparent cursor-pointer p-0"
-                  aria-label={t.tickerTextColorLabel}
+              <button
+                type="button"
+                data-tv-focusable="true"
+                onClick={() => textColorInputRef.current?.click()}
+                className="min-h-[42px] px-3.5 rounded-xl border-2 border-[#F3D478] bg-[#082922] text-xs sm:text-sm font-bold text-[#F8E4A0] flex items-center gap-2 cursor-pointer hover:border-[#FFF1B8]"
+              >
+                <span
+                  className="w-5 h-5 rounded-full border border-[#F3D478]/70 shrink-0"
+                  style={{ backgroundColor: settings.tickerTextColor }}
                 />
                 <span>{t.tickerCustomColor}</span>
-              </label>
+              </button>
+              <input
+                ref={textColorInputRef}
+                type="color"
+                tabIndex={-1}
+                value={settings.tickerTextColor}
+                onChange={(e) => onUpdateSettings({ tickerTextColor: e.target.value })}
+                className="sr-only"
+                aria-label={t.tickerTextColorLabel}
+              />
             </div>
           </div>
 
@@ -496,7 +514,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <Palette className="w-4 h-4 text-[#D4AF37]" />
               <span>{t.tickerBgColorLabel}</span>
             </div>
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-3">
               {[
                 { hex: '#041914', cls: 'bg-[#041914]' },
                 { hex: '#083328', cls: 'bg-[#083328]' },
@@ -513,7 +531,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     data-tv-focusable="true"
                     onClick={() => onUpdateSettings({ tickerBgColor: sw.hex })}
                     aria-label={sw.hex}
-                    className={`w-9 h-9 rounded-full border-2 cursor-pointer transition-transform ${sw.cls} ${
+                    className={`w-10 h-10 rounded-full border-2 cursor-pointer transition-transform ${sw.cls} ${
                       selected
                         ? 'border-[#FFF1B8] ring-2 ring-[#F3D478] scale-110'
                         : 'border-[#F3D478]/60 hover:scale-105'
@@ -522,16 +540,27 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 );
               })}
 
-              <label className="min-h-[38px] px-3 rounded-xl border-2 border-[#F3D478] bg-[#082922] text-xs font-bold text-[#F8E4A0] flex items-center gap-2 cursor-pointer hover:border-[#FFF1B8]">
-                <input
-                  type="color"
-                  value={settings.tickerBgColor}
-                  onChange={(e) => onUpdateSettings({ tickerBgColor: e.target.value })}
-                  className="w-6 h-6 rounded border-0 bg-transparent cursor-pointer p-0"
-                  aria-label={t.tickerBgColorLabel}
+              <button
+                type="button"
+                data-tv-focusable="true"
+                onClick={() => bgColorInputRef.current?.click()}
+                className="min-h-[42px] px-3.5 rounded-xl border-2 border-[#F3D478] bg-[#082922] text-xs sm:text-sm font-bold text-[#F8E4A0] flex items-center gap-2 cursor-pointer hover:border-[#FFF1B8]"
+              >
+                <span
+                  className="w-5 h-5 rounded-full border border-[#F3D478]/70 shrink-0"
+                  style={{ backgroundColor: settings.tickerBgColor }}
                 />
                 <span>{t.tickerCustomColor}</span>
-              </label>
+              </button>
+              <input
+                ref={bgColorInputRef}
+                type="color"
+                tabIndex={-1}
+                value={settings.tickerBgColor}
+                onChange={(e) => onUpdateSettings({ tickerBgColor: e.target.value })}
+                className="sr-only"
+                aria-label={t.tickerBgColorLabel}
+              />
             </div>
           </div>
         </div>

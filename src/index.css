@@ -45,6 +45,11 @@
 }
 
 /* Android TV D-Pad & Keyboard Focus Ring */
+[data-tv-focusable="true"] {
+  scroll-margin-top: 96px;
+  scroll-margin-bottom: 112px;
+}
+
 [data-tv-focusable="true"]:focus-visible,
 [data-tv-focusable="true"].tv-focused {
   outline: none;

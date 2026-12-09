@@ -249,6 +249,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
               </div>
               <input
                 type="range"
+                data-tv-focusable="true"
                 min={0}
                 max={1}
                 step={0.05}

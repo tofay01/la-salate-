@@ -107,6 +107,7 @@ export function formatFileSize(bytes: number): string {
 
 export const DEFAULT_FAJR_ADHAN_URL = '/assets/aistudio/036--_37c57ce9.mp3';
 export const DEFAULT_REGULAR_ADHAN_URL = '/assets/aistudio/456572_f8073b83.mp3';
+export const DEFAULT_ADHAN_DUA_URL = '/assets/aistudio/sharawy_doaa_24_45d64ce4.mp3';
 
 export type AdhanAudioSource = 'custom' | 'builtin-fajr' | 'builtin-regular' | 'chime';
 
@@ -304,11 +305,25 @@ export class AdhanAudioController {
 }
 
 let activeDuaTimer: number | null = null;
+let activeDuaAudio: HTMLAudioElement | null = null;
+
+export function setAdhanDuaVolume(volume: number): void {
+  if (activeDuaAudio) {
+    activeDuaAudio.volume = Math.max(0, Math.min(1, volume));
+  }
+}
 
 export function stopAdhanDua(): void {
   if (activeDuaTimer !== null) {
     clearTimeout(activeDuaTimer);
     activeDuaTimer = null;
+  }
+  if (activeDuaAudio) {
+    activeDuaAudio.onended = null;
+    activeDuaAudio.onerror = null;
+    activeDuaAudio.pause();
+    activeDuaAudio.currentTime = 0;
+    activeDuaAudio = null;
   }
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     try {
@@ -316,6 +331,57 @@ export function stopAdhanDua(): void {
     } catch {
       // Ignore synthesis cancel failures on TV browsers
     }
+  }
+}
+
+export function playAdhanDuaAudio(volume: number, onDone?: () => void, fallbackText?: string): void {
+  stopAdhanDua();
+  if (typeof window === 'undefined') {
+    onDone?.();
+    return;
+  }
+
+  const safeVolume = Math.max(0, Math.min(1, volume));
+  let settled = false;
+
+  const finishOnce = () => {
+    if (settled) return;
+    settled = true;
+    if (activeDuaAudio) {
+      activeDuaAudio.onended = null;
+      activeDuaAudio.onerror = null;
+      activeDuaAudio = null;
+    }
+    onDone?.();
+  };
+
+  const handleFallback = () => {
+    if (settled) return;
+    settled = true;
+    if (activeDuaAudio) {
+      activeDuaAudio.onended = null;
+      activeDuaAudio.onerror = null;
+      activeDuaAudio.pause();
+      activeDuaAudio = null;
+    }
+    if (fallbackText) {
+      speakAdhanDua(fallbackText, safeVolume, onDone);
+    } else {
+      onDone?.();
+    }
+  };
+
+  try {
+    const duaAudio = new Audio(DEFAULT_ADHAN_DUA_URL);
+    duaAudio.preload = 'auto';
+    duaAudio.volume = safeVolume;
+    duaAudio.onended = finishOnce;
+    duaAudio.onerror = handleFallback;
+    activeDuaAudio = duaAudio;
+
+    duaAudio.play().catch(handleFallback);
+  } catch {
+    handleFallback();
   }
 }
 

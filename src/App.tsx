@@ -18,7 +18,7 @@ import { AboutView } from './components/AboutView';
 import { AdhanOverlay, AdhanOverlayStage } from './components/AdhanOverlay';
 import { BottomTicker } from './components/BottomTicker';
 import { CityModal } from './components/CityModal';
-import { BasmalaPlaque, MosqueBrandEmblem } from './components/IslamicArtwork';
+import { MosqueBrandEmblem } from './components/IslamicArtwork';
 import { NotificationsView } from './components/NotificationsView';
 import { QiblaView } from './components/QiblaView';
 import { QuranModal } from './components/QuranModal';
@@ -43,8 +43,9 @@ import {
   deleteAdhanAudio,
   getAdhanAudioRecord,
   getAllAdhanAudioMeta,
+  playAdhanDuaAudio,
   saveAdhanAudio,
-  speakAdhanDua,
+  setAdhanDuaVolume,
   stopAdhanDua,
 } from './utils/audioStorage';
 import { computePrayerSchedule } from './utils/prayerService';
@@ -544,7 +545,11 @@ export default function App() {
         };
 
         if (settingsRef.current.enableSound) {
-          speakAdhanDua(ADHAN_DUA.mainDua, settingsRef.current.adhanVolume, scheduleVerseAfterMinimumDua);
+          playAdhanDuaAudio(
+            settingsRef.current.adhanVolume,
+            scheduleVerseAfterMinimumDua,
+            ADHAN_DUA.mainDua
+          );
         } else {
           clearAdhanStageTimer();
           adhanStageTimerRef.current = window.setTimeout(() => {
@@ -624,6 +629,7 @@ export default function App() {
 
   useEffect(() => {
     audioControllerRef.current?.setVolume(settings.adhanVolume);
+    setAdhanDuaVolume(settings.adhanVolume);
   }, [settings.adhanVolume]);
 
   const handleAdvanceToVerse = useCallback(() => {
@@ -831,18 +837,23 @@ export default function App() {
         className="fixed inset-0 pointer-events-none z-0 bg-[linear-gradient(180deg,rgba(5,36,28,0.74)_0%,rgba(6,44,34,0.70)_50%,rgba(4,26,20,0.80)_100%)]"
       />
 
-      {/* TOP BAR */}
-      <header className="relative z-20 w-full max-w-[1720px] mx-auto px-4 sm:px-6 tv:px-6 pt-1 pb-0.5 flex items-center justify-between gap-2 sm:gap-3 shrink-0">
-        <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
-          <MosqueBrandEmblem className="w-[70px] h-[66px] sm:w-[86px] sm:h-[80px] tv:w-[100px] tv:h-[94px] lg:w-[120px] lg:h-[112px] xl:w-[140px] xl:h-[130px]" />
-          <h1 className="text-lg sm:text-xl tv:text-2xl lg:text-3xl font-bold text-[#F8E4A0] whitespace-nowrap">
+      {/* PURE GOLDEN BASMALA AT THE VERY TOP (WITHOUT ORNAMENT) */}
+      <div className="relative z-20 w-full max-w-[1720px] mx-auto px-3 sm:px-6 pt-2 tv:pt-[clamp(0.3rem,0.95dvh,0.7rem)] pb-0.5 flex items-center justify-center shrink-0 pointer-events-none">
+        <p
+          dir="rtl"
+          className="font-amiri font-bold text-center text-[clamp(1.7rem,4.8vw,3.15rem)] tv:text-[clamp(1.65rem,4.3dvh,3.1rem)] leading-[1.18] text-[#F8E4A0] [text-shadow:0_2px_14px_rgba(243,212,120,0.45),0_2px_4px_rgba(0,0,0,0.85)] select-none"
+        >
+          بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
+        </p>
+      </div>
+
+      {/* TOP ACTION BAR (SHIFTED CLEANLY BELOW BASMALA) */}
+      <header className="relative z-20 w-full max-w-[1720px] mx-auto px-4 sm:px-6 tv:px-6 pt-0.5 pb-1 flex items-center justify-between gap-2 sm:gap-3 shrink-0">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 shrink-0">
+          <MosqueBrandEmblem className="w-[52px] h-[48px] sm:w-[68px] sm:h-[64px] tv:w-[clamp(3.2rem,8dvh,6.2rem)] tv:h-[clamp(3rem,7.4dvh,5.8rem)]" />
+          <h1 className="text-base sm:text-xl tv:text-[clamp(1.05rem,2.4dvh,1.75rem)] font-bold text-[#F8E4A0] whitespace-nowrap">
             {t.appTitle}
           </h1>
-        </div>
-
-        {/* Golden Basmala Between App Title & GPS Button (Enlarged & Borderless) */}
-        <div className="hidden sm:flex flex-1 min-w-0 items-center justify-center px-2 lg:px-4 pointer-events-none">
-          <BasmalaPlaque className="h-[102px] tv:h-[116px] lg:h-[144px] xl:h-[170px] w-auto max-w-full object-contain drop-shadow-[0_3px_14px_rgba(243,212,120,0.38)] select-none" />
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
@@ -950,16 +961,20 @@ export default function App() {
         </div>
       </header>
 
-      {/* Mobile Basmala Strip (below top bar on narrow phones < 640px) */}
-      <div className="sm:hidden relative z-20 flex items-center justify-center -mt-0.5 pb-1 px-3 pointer-events-none shrink-0">
-        <BasmalaPlaque className="h-[112px] w-auto max-w-[96vw] object-contain drop-shadow-[0_3px_14px_rgba(243,212,120,0.38)] select-none" />
-      </div>
-
       {/* MAIN SHELL */}
-      <div className="relative z-10 flex-1 min-h-0 w-full max-w-[1720px] mx-auto px-3 sm:px-5 tv:px-5 pt-1 pb-24 tv:pb-1.5 flex flex-col tv:flex-row gap-2.5 tv:gap-3">
+      <div
+        className={`relative z-10 flex-1 min-h-0 w-full max-w-[1720px] mx-auto px-3 sm:px-5 tv:px-5 pt-1 pb-24 flex flex-col tv:flex-row gap-2.5 tv:gap-3 ${
+          activeTab === 'home' ? 'tv:pb-1.5' : 'tv:pb-16'
+        }`}
+      >
         <aside
           aria-label="Main Navigation"
-          className="hidden tv:flex flex-col items-center justify-center gap-2.5 w-16 lg:w-[70px] shrink-0"
+          data-tv-sidebar="true"
+          className={`hidden tv:flex flex-col items-center gap-2.5 w-16 lg:w-[70px] shrink-0 ${
+            activeTab === 'home'
+              ? 'justify-center'
+              : 'justify-start tv:sticky tv:top-4 tv:self-start pt-1'
+          }`}
         >
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -969,6 +984,7 @@ export default function App() {
                 key={item.id}
                 type="button"
                 data-tv-focusable="true"
+                aria-current={active ? 'page' : undefined}
                 onClick={() => setActiveTab(item.id)}
                 aria-label={item.label}
                 title={item.label}
@@ -984,7 +1000,11 @@ export default function App() {
           })}
         </aside>
 
-        <main className="flex-1 min-w-0 min-h-0 flex flex-col justify-center">
+        <main
+          className={`flex-1 min-w-0 min-h-0 flex flex-col ${
+            activeTab === 'home' ? 'justify-center' : 'justify-start'
+          }`}
+        >
           {activeTab === 'home' && (
             <ScreensaverHome
               now={now}
