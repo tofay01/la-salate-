@@ -535,7 +535,39 @@ export default function App() {
     }
   }, []);
 
-  // Trigger Adhan Playback & Overlay (Adhan -> Post-Adhan Dua -> Prominent Daily Verse Window)
+  const startDuaStage = useCallback(
+    (sessionId: number) => {
+      if (adhanSessionIdRef.current !== sessionId) return;
+      const duaStartedAt = Date.now();
+      setAdhanOverlayState((prev) => (prev.isOpen ? { ...prev, stage: 'dua' } : prev));
+
+      const scheduleAdhkarAfterMinimumDua = () => {
+        const remainingMinMs = Math.max(0, 7000 - (Date.now() - duaStartedAt));
+        clearAdhanStageTimer();
+        adhanStageTimerRef.current = window.setTimeout(() => {
+          if (adhanSessionIdRef.current !== sessionId) return;
+          setAdhanOverlayState((prev) => (prev.isOpen ? { ...prev, stage: 'adhkar' } : prev));
+        }, remainingMinMs);
+      };
+
+      if (settingsRef.current.enableSound) {
+        playAdhanDuaAudio(
+          settingsRef.current.adhanVolume,
+          scheduleAdhkarAfterMinimumDua,
+          ADHAN_DUA.mainDua
+        );
+      } else {
+        clearAdhanStageTimer();
+        adhanStageTimerRef.current = window.setTimeout(() => {
+          if (adhanSessionIdRef.current !== sessionId) return;
+          setAdhanOverlayState((prev) => (prev.isOpen ? { ...prev, stage: 'adhkar' } : prev));
+        }, 8000);
+      }
+    },
+    [clearAdhanStageTimer]
+  );
+
+  // Trigger Adhan Playback & Overlay (Adhan -> Immediate Post-Adhan Dua -> Post-Prayer Adhkar)
   const triggerAdhan = useCallback(
     async (prayerKey: PrayerKey) => {
       const isFridayDhuhr = prayerKey === 'dhuhr' && new Date().getDay() === 5;
@@ -549,39 +581,20 @@ export default function App() {
       stopAdhanDua();
       setPreviewPlayingSlot(null);
 
-      const enterDuaStage = () => {
+      const enterDuaStage = () => startDuaStage(sessionId);
+
+      const finishSunrise = () => {
         if (adhanSessionIdRef.current !== sessionId) return;
-        const duaStartedAt = Date.now();
-        setAdhanOverlayState((prev) => (prev.isOpen ? { ...prev, stage: 'dua' } : prev));
-
-        const scheduleVerseAfterMinimumDua = () => {
-          const remainingMinMs = Math.max(0, 7000 - (Date.now() - duaStartedAt));
-          clearAdhanStageTimer();
-          adhanStageTimerRef.current = window.setTimeout(() => {
-            if (adhanSessionIdRef.current !== sessionId) return;
-            setAdhanOverlayState((prev) => (prev.isOpen ? { ...prev, stage: 'verse' } : prev));
-          }, remainingMinMs);
-        };
-
-        if (settingsRef.current.enableSound) {
-          playAdhanDuaAudio(
-            settingsRef.current.adhanVolume,
-            scheduleVerseAfterMinimumDua,
-            ADHAN_DUA.mainDua
-          );
-        } else {
-          clearAdhanStageTimer();
-          adhanStageTimerRef.current = window.setTimeout(() => {
-            if (adhanSessionIdRef.current !== sessionId) return;
-            setAdhanOverlayState((prev) => (prev.isOpen ? { ...prev, stage: 'verse' } : prev));
-          }, 8000);
-        }
+        clearAdhanStageTimer();
+        audioControllerRef.current?.stop();
+        stopAdhanDua();
+        setAdhanOverlayState((prev) => ({ ...prev, isOpen: false, stage: 'adhan' }));
       };
 
       let source: 'custom' | 'builtin-fajr' | 'builtin-regular' | 'chime' | 'silent' = 'silent';
       if (settings.enableSound && audioControllerRef.current) {
         if (prayerKey === 'sunrise') {
-          source = audioControllerRef.current.playChime(settings.adhanVolume);
+          source = audioControllerRef.current.playChime(settings.adhanVolume, finishSunrise);
         } else {
           source = await audioControllerRef.current.play(slot, settings.adhanVolume, enterDuaStage);
         }
@@ -595,9 +608,13 @@ export default function App() {
         stage: 'adhan',
       });
 
-      if (source === 'silent' && prayerKey !== 'sunrise') {
+      if (source === 'silent') {
         clearAdhanStageTimer();
-        adhanStageTimerRef.current = window.setTimeout(enterDuaStage, 4500);
+        if (prayerKey === 'sunrise') {
+          adhanStageTimerRef.current = window.setTimeout(finishSunrise, 6000);
+        } else {
+          adhanStageTimerRef.current = window.setTimeout(enterDuaStage, 4500);
+        }
       }
 
       if (
@@ -630,6 +647,7 @@ export default function App() {
       cityLabel.mosqueName,
       clearAdhanStageTimer,
       pauseQuran,
+      startDuaStage,
     ]
   );
 
@@ -656,12 +674,20 @@ export default function App() {
     setAdhanDuaVolume(settings.adhanVolume);
   }, [settings.adhanVolume]);
 
-  const handleAdvanceToVerse = useCallback(() => {
+  const handleAdvanceToDua = useCallback(() => {
+    const sessionId = ++adhanSessionIdRef.current;
+    clearAdhanStageTimer();
+    audioControllerRef.current?.stop();
+    stopAdhanDua();
+    startDuaStage(sessionId);
+  }, [clearAdhanStageTimer, startDuaStage]);
+
+  const handleAdvanceToAdhkar = useCallback(() => {
     adhanSessionIdRef.current += 1;
     clearAdhanStageTimer();
     audioControllerRef.current?.stop();
     stopAdhanDua();
-    setAdhanOverlayState((prev) => (prev.isOpen ? { ...prev, stage: 'verse' } : prev));
+    setAdhanOverlayState((prev) => (prev.isOpen ? { ...prev, stage: 'adhkar' } : prev));
   }, [clearAdhanStageTimer]);
 
   const handleStopAdhan = useCallback(() => {
@@ -1045,16 +1071,24 @@ export default function App() {
             activeTab === 'home' ? 'justify-center' : 'justify-start'
           }`}
         >
-          {activeTab === 'home' && (
+          <div
+            className={
+              activeTab === 'home'
+                ? 'w-full tv:h-full flex flex-col justify-center'
+                : 'hidden'
+            }
+            aria-hidden={activeTab !== 'home'}
+          >
             <ScreensaverHome
               now={now}
               lang={resolvedLang}
               settings={settings}
               schedule={schedule}
+              isActive={activeTab === 'home'}
               onOpenCityModal={() => setCityModalOpen(true)}
               onPrayerCardSelect={handlePrayerCardSelect}
             />
-          )}
+          </div>
 
           {activeTab === 'qibla' && (
             <QiblaView
@@ -1160,7 +1194,6 @@ export default function App() {
 
       <AdhanOverlay
         isOpen={adhanOverlayState.isOpen}
-        now={now}
         lang={resolvedLang}
         prayerKey={adhanOverlayState.prayerKey}
         prayerName={adhanOverlayState.prayerName}
@@ -1168,7 +1201,8 @@ export default function App() {
         audioSource={adhanOverlayState.audioSource}
         showDua={settings.showAdhanDuaOverlay}
         stage={adhanOverlayState.stage}
-        onAdvanceToVerse={handleAdvanceToVerse}
+        onAdvanceToDua={handleAdvanceToDua}
+        onAdvanceToAdhkar={handleAdvanceToAdhkar}
         onStop={handleStopAdhan}
       />
     </div>

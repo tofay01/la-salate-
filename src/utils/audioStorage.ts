@@ -347,6 +347,10 @@ export function playAdhanDuaAudio(volume: number, onDone?: () => void, fallbackT
   const finishOnce = () => {
     if (settled) return;
     settled = true;
+    if (activeDuaTimer !== null) {
+      clearTimeout(activeDuaTimer);
+      activeDuaTimer = null;
+    }
     if (activeDuaAudio) {
       activeDuaAudio.onended = null;
       activeDuaAudio.onerror = null;
@@ -358,6 +362,10 @@ export function playAdhanDuaAudio(volume: number, onDone?: () => void, fallbackT
   const handleFallback = () => {
     if (settled) return;
     settled = true;
+    if (activeDuaTimer !== null) {
+      clearTimeout(activeDuaTimer);
+      activeDuaTimer = null;
+    }
     if (activeDuaAudio) {
       activeDuaAudio.onended = null;
       activeDuaAudio.onerror = null;
@@ -378,6 +386,9 @@ export function playAdhanDuaAudio(volume: number, onDone?: () => void, fallbackT
     duaAudio.onended = finishOnce;
     duaAudio.onerror = handleFallback;
     activeDuaAudio = duaAudio;
+
+    // Safety timer in case a TV WebView fails to emit onended after playback
+    activeDuaTimer = window.setTimeout(finishOnce, 60000);
 
     duaAudio.play().catch(handleFallback);
   } catch {

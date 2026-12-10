@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   ChevronDown,
@@ -30,6 +30,7 @@ interface ScreensaverHomeProps {
   lang: ResolvedLanguage;
   settings: AppSettings;
   schedule: PrayerScheduleSummary;
+  isActive?: boolean;
   onOpenCityModal: () => void;
   onPrayerCardSelect: (entry: PrayerEntry) => void;
 }
@@ -39,13 +40,39 @@ export const ScreensaverHome: React.FC<ScreensaverHomeProps> = ({
   lang,
   settings,
   schedule,
+  isActive = true,
   onOpenCityModal,
   onPrayerCardSelect,
 }) => {
   const [mosqueImgError, setMosqueImgError] = useState(false);
   const [sunriseImgError, setSunriseImgError] = useState(false);
   const [clockVideoError, setClockVideoError] = useState(false);
+  const [clockVideoReady, setClockVideoReady] = useState(false);
   const [verseOffset, setVerseOffset] = useState(0);
+  const clockVideoRef = useRef<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    const vid = clockVideoRef.current;
+    if (!vid || clockVideoError) return;
+
+    vid.muted = true;
+    vid.defaultMuted = true;
+
+    const tryPlay = () => {
+      if (vid.paused) {
+        const playPromise = vid.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(() => {});
+        }
+      }
+    };
+
+    tryPlay();
+    vid.addEventListener('canplay', tryPlay);
+    return () => {
+      vid.removeEventListener('canplay', tryPlay);
+    };
+  }, [clockVideoError, isActive]);
 
   const t = TRANSLATIONS[lang];
   const cityLabel = getCityDisplayName(settings.city, lang);
@@ -118,17 +145,34 @@ export const ScreensaverHome: React.FC<ScreensaverHomeProps> = ({
 
         {/* Centerpiece Hero: Animated Video Background + Enlarged Digital Clock + Dates + Attached Next Prayer Strip */}
         <div className="order-1 tv:order-2 tv:col-span-6 relative rounded-3xl border-2 border-[#F3D478] bg-gradient-to-b from-[#0A382E] via-[#072720] to-[#051B16] overflow-hidden shadow-[0_0_32px_rgba(243,212,120,0.28)] flex flex-col justify-between min-h-[260px] tv:min-h-0">
-          {/* Animated Video Background for the Clock Card */}
+          {/* Instant Dark Poster + Animated Video Background for the Clock Card */}
+          <img
+            src="/assets/clock-bg-poster.jpg"
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none"
+          />
           {!clockVideoError && (
             <video
+              ref={clockVideoRef}
               autoPlay
               loop
               muted
               playsInline
+              controls={false}
+              disablePictureInPicture
+              disableRemotePlayback
               preload="auto"
+              poster="/assets/clock-bg-poster.jpg"
               aria-hidden="true"
+              onLoadedData={() => {
+                clockVideoRef.current?.play().catch(() => {});
+              }}
+              onPlaying={() => setClockVideoReady(true)}
               onError={() => setClockVideoError(true)}
-              className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none"
+              className={`absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none transition-opacity duration-300 ${
+                clockVideoReady ? 'opacity-100' : 'opacity-0'
+              }`}
             >
               <source src="/assets/clock-bg.mp4" type="video/mp4" />
             </video>

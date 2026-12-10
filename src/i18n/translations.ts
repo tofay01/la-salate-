@@ -202,9 +202,12 @@ export interface TranslationPack {
     playingDua: string;
     muted: string;
     duaTitle: string;
-    verseTitle: string;
-    verseSubtitle: string;
-    showVerseButton: string;
+    showDuaButton: string;
+    adhkarTitle: string;
+    adhkarSubtitle: (prayerName: string) => string;
+    showAdhkarButton: string;
+    dhikrCounter: (current: number, total: number) => string;
+    autoReturnIn: (seconds: number) => string;
     backHomeButton: string;
     stopButton: string;
   };
@@ -455,9 +458,12 @@ const AR_PACK: TranslationPack = {
     playingDua: 'جاري قراءة دعاء ما بعد الأذان تلقائياً',
     muted: 'التنبيه الصوتي مكتوم',
     duaTitle: 'دعاء بعد الأذان',
-    verseTitle: 'آية اليوم',
-    verseSubtitle: 'تأمل في كتاب الله بعد دعاء الأذان',
-    showVerseButton: 'عرض آية اليوم',
+    showDuaButton: 'الدعاء بعد الأذان',
+    adhkarTitle: 'أذكار وأدعية ما بعد الصلاة',
+    adhkarSubtitle: (prayerName) => `الأذكار والأدعية المأثورة بعد صلاة ${prayerName}`,
+    showAdhkarButton: 'أذكار وأدعية ما بعد الصلاة',
+    dhikrCounter: (current, total) => `${current} من ${total}`,
+    autoReturnIn: (seconds) => `العودة تلقائياً للشاشة الرئيسية خلال ${seconds} ث`,
     backHomeButton: 'العودة للشاشة الرئيسية',
     stopButton: 'إيقاف الأذان والعودة للشاشة',
   },
@@ -722,9 +728,12 @@ const EN_PACK: TranslationPack = {
     playingDua: 'Now reciting the post-Adhan Dua automatically',
     muted: 'Audio alert is muted',
     duaTitle: 'Dua After Adhan',
-    verseTitle: 'Daily Verse',
-    verseSubtitle: 'Reflection from the Holy Quran after the Adhan Dua',
-    showVerseButton: 'View Daily Verse',
+    showDuaButton: 'Post-Adhan Dua',
+    adhkarTitle: 'Post-Prayer Adhkar & Duas',
+    adhkarSubtitle: (prayerName) => `Authentic Sunnah Adhkar & Duas after ${prayerName} prayer`,
+    showAdhkarButton: 'Post-Prayer Adhkar & Duas',
+    dhikrCounter: (current, total) => `${current} / ${total}`,
+    autoReturnIn: (seconds) => `Returning to main screen automatically in ${seconds}s`,
     backHomeButton: 'Return to Main Screen',
     stopButton: 'Stop Adhan & Return',
   },
@@ -992,9 +1001,12 @@ const FR_PACK: TranslationPack = {
     playingDua: 'Lecture automatique de la Doua après l’Adhan',
     muted: 'Le son est coupé',
     duaTitle: 'Doua après l’Adhan',
-    verseTitle: 'Verset du jour',
-    verseSubtitle: 'Méditation du Saint Coran après la Doua de l’Adhan',
-    showVerseButton: 'Voir le verset du jour',
+    showDuaButton: 'Doua après l’Adhan',
+    adhkarTitle: 'Adhkar et Douas après la prière',
+    adhkarSubtitle: (prayerName) => `Invocations et Douas authentiques après ${prayerName}`,
+    showAdhkarButton: 'Adhkar et Douas après la prière',
+    dhikrCounter: (current, total) => `${current} / ${total}`,
+    autoReturnIn: (seconds) => `Retour automatique à l’écran principal dans ${seconds} s`,
     backHomeButton: 'Retour à l’écran principal',
     stopButton: 'Arrêter et revenir',
   },
