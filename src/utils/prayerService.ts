@@ -364,6 +364,12 @@ export function computePrayerSchedule(
     { key: 'isha', time: todayTimes.isha },
   ];
 
+  const dayOfWeek = now.getDay(); // 5 = Friday
+  const isFriday = dayOfWeek === 5;
+  const jumuahLabel = TRANSLATIONS[lang].home.jumuahTitle;
+  const getPrayerLabel = (key: PrayerKey): string =>
+    key === 'dhuhr' && isFriday ? jumuahLabel : localizedPrayers[key];
+
   const nowMs = now.getTime();
   let nextIdx = rawOrder.findIndex((p) => p.time.getTime() > nowMs);
 
@@ -374,7 +380,7 @@ export function computePrayerSchedule(
     // After Isha: next prayer is tomorrow's Fajr
     nextPrayerEntry = {
       key: 'fajr',
-      nameAr: localizedPrayers.fajr,
+      nameAr: getPrayerLabel('fajr'),
       time: tomorrowTimes.fajr,
       formattedTime: formatPrayerClock(tomorrowTimes.fajr, use24Hour, lang),
       isSunrise: false,
@@ -386,7 +392,7 @@ export function computePrayerSchedule(
     const target = rawOrder[nextIdx];
     nextPrayerEntry = {
       key: target.key,
-      nameAr: localizedPrayers[target.key],
+      nameAr: getPrayerLabel(target.key),
       time: target.time,
       formattedTime: formatPrayerClock(target.time, use24Hour, lang),
       isSunrise: target.key === 'sunrise',
@@ -396,13 +402,13 @@ export function computePrayerSchedule(
     previousPrayerTime = nextIdx === 0 ? yesterdayTimes.isha : rawOrder[nextIdx - 1].time;
   }
 
-  // Build today's 6 entries (or if all passed after Isha, highlight Fajr as upcoming)
+  // Build today's 6 entries (on Friday, Dhuhr becomes Jumuah automatically)
   const entries: PrayerEntry[] = rawOrder.map((item, idx) => {
     const isNext = nextIdx === -1 ? item.key === 'fajr' : idx === nextIdx;
     const isPassed = nextIdx === -1 ? false : idx < nextIdx;
     return {
       key: item.key,
-      nameAr: localizedPrayers[item.key],
+      nameAr: getPrayerLabel(item.key),
       time: item.time,
       formattedTime: formatPrayerClock(item.time, use24Hour, lang),
       isSunrise: item.key === 'sunrise',
@@ -426,7 +432,6 @@ export function computePrayerSchedule(
   };
 
   // Compute Jumuah time (today's Dhuhr if Friday, otherwise upcoming Friday's Dhuhr)
-  const dayOfWeek = now.getDay(); // 5 = Friday
   const daysUntilFriday = (5 - dayOfWeek + 7) % 7;
   const targetFriday =
     daysUntilFriday === 0 ? now : new Date(now.getTime() + daysUntilFriday * 86400000);
@@ -447,6 +452,7 @@ export function computePrayerSchedule(
     nextPrayer: nextPrayerEntry,
     sunriseEntry,
     jumuahFormattedTime,
+    isFriday,
     previousPrayerTime,
     remainingMs,
     sunriseRemainingMs,

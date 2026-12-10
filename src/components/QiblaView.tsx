@@ -94,7 +94,9 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
             className="min-h-[44px] px-4 py-2 rounded-xl border-2 border-[#F3D478] bg-[#0A342B] text-[#F6F2E7] text-sm flex items-center gap-2 hover:border-[#FFF1B8] transition-colors cursor-pointer self-start sm:self-auto"
           >
             <MapPin className="w-4 h-4 text-[#F3D478]" />
-            <span>{cityLabel.name}</span>
+            <span>
+              {cityLabel.mosqueName ? `${cityLabel.mosqueName} · ${cityLabel.name}` : cityLabel.name}
+            </span>
           </button>
         </div>
 

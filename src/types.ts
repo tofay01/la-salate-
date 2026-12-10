@@ -28,10 +28,22 @@ export interface CityOption {
   countryAr: string;
   countryEn?: string;
   countryFr?: string;
+  countryCode?: string;
   latitude: number;
   longitude: number;
   defaultMethod: CalculationMethodId;
   isCustomGps?: boolean;
+  mosqueName?: string;
+  mosqueDistanceM?: number;
+}
+
+export interface NearbyMosque {
+  id: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+  distanceM: number;
+  address?: string;
 }
 
 export interface PrayerEntry {
@@ -49,6 +61,7 @@ export interface PrayerScheduleSummary {
   nextPrayer: PrayerEntry;
   sunriseEntry: PrayerEntry;
   jumuahFormattedTime: string;
+  isFriday: boolean;
   previousPrayerTime: Date;
   remainingMs: number;
   sunriseRemainingMs: number;

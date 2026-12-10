@@ -1,5 +1,15 @@
 import React, { useState } from 'react';
-import { ChevronDown, Clock, Compass, MapPin, Navigation } from 'lucide-react';
+import {
+  BookOpen,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Compass,
+  MapPin,
+  Navigation,
+} from 'lucide-react';
+import { DAILY_VERSES, getDayOfYear } from '../data/islamicContent';
 import { getCityDisplayName, TRANSLATIONS } from '../i18n/translations';
 import { AppSettings, PrayerEntry, PrayerScheduleSummary, ResolvedLanguage } from '../types';
 import {
@@ -34,9 +44,19 @@ export const ScreensaverHome: React.FC<ScreensaverHomeProps> = ({
 }) => {
   const [mosqueImgError, setMosqueImgError] = useState(false);
   const [sunriseImgError, setSunriseImgError] = useState(false);
+  const [clockVideoError, setClockVideoError] = useState(false);
+  const [verseOffset, setVerseOffset] = useState(0);
 
   const t = TRANSLATIONS[lang];
   const cityLabel = getCityDisplayName(settings.city, lang);
+  const isRtl = lang === 'ar';
+
+  const baseVerseIdx = getDayOfYear(now) % DAILY_VERSES.length;
+  const verseIdx =
+    ((baseVerseIdx + verseOffset) % DAILY_VERSES.length + DAILY_VERSES.length) %
+    DAILY_VERSES.length;
+  const dailyVerse = DAILY_VERSES[verseIdx];
+  const isLongVerse = dailyVerse.text.length > 74;
 
   const liveClock = formatLiveClock(now, settings.use24Hour, settings.showSeconds, lang);
   const gregorianDate = formatGregorianDate(now, lang);
@@ -50,7 +70,7 @@ export const ScreensaverHome: React.FC<ScreensaverHomeProps> = ({
 
   return (
     <div className="w-full space-y-4 tv:space-y-0 tv:h-full tv:grid tv:grid-rows-[minmax(0,0.98fr)_minmax(0,1.02fr)] tv:gap-[clamp(0.45rem,1.4dvh,1.15rem)]">
-      {/* UPPER HERO: Sunrise Flank + Giant Central Clock Card + Mosque/Jumuah Flank */}
+      {/* UPPER HERO: Sunrise Flank + Giant Central Clock Card + Daily Verse ("آية اليوم") & Residence/Mosque Flank */}
       <div className="grid grid-cols-1 tv:grid-cols-12 gap-3 tv:gap-[clamp(0.6rem,1.5vw,1.25rem)] items-stretch min-h-0">
         {/* Flank 1: Independent Sunrise ("الشروق") Card */}
         <button
@@ -69,23 +89,23 @@ export const ScreensaverHome: React.FC<ScreensaverHomeProps> = ({
               className="absolute inset-0 w-full h-full object-cover object-center"
             />
           )}
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(5,28,23,0.72)_0%,rgba(4,20,16,0.86)_100%)] pointer-events-none" />
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(5,28,23,0.22)_0%,rgba(4,20,16,0.44)_100%)] pointer-events-none" />
 
           <div className="relative z-10 w-full flex flex-col items-center justify-center">
-            <div className="text-xl sm:text-2xl tv:text-[clamp(1rem,2.6dvh,1.75rem)] font-bold text-[#F3D478] drop-shadow">
+            <div className="text-xl sm:text-2xl tv:text-[clamp(1rem,2.6dvh,1.75rem)] font-bold text-[#F3D478] [text-shadow:0_2px_10px_rgba(0,0,0,0.92),0_0_4px_rgba(0,0,0,0.85)]">
               {t.home.sunriseTitle}
             </div>
 
             <div
-              className="mt-1.5 tv:mt-[clamp(0.25rem,0.8dvh,0.6rem)] text-4xl sm:text-5xl tv:text-[clamp(1.85rem,5.4dvh,4rem)] font-black text-[#FFFDF5] tabular-nums tracking-tight leading-none drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)]"
+              className="mt-1.5 tv:mt-[clamp(0.25rem,0.8dvh,0.6rem)] text-4xl sm:text-5xl tv:text-[clamp(1.85rem,5.4dvh,4rem)] font-black text-[#FFFDF5] tabular-nums tracking-tight leading-none [text-shadow:0_3px_14px_rgba(0,0,0,0.92),0_1px_4px_rgba(0,0,0,0.9)]"
               dir="ltr"
             >
               {schedule.sunriseEntry.formattedTime}
             </div>
 
-            <div className="w-20 h-px bg-gradient-to-r from-transparent via-[#F3D478]/80 to-transparent my-2 tv:my-[clamp(0.3rem,0.9dvh,0.65rem)]" />
+            <div className="w-20 h-px bg-gradient-to-r from-transparent via-[#F3D478]/85 to-transparent my-2 tv:my-[clamp(0.3rem,0.9dvh,0.65rem)]" />
 
-            <div className="text-xs sm:text-sm tv:text-[clamp(0.68rem,1.65dvh,0.9rem)] text-[#D7E3DF] flex items-center justify-center gap-1.5 drop-shadow">
+            <div className="text-xs sm:text-sm tv:text-[clamp(0.68rem,1.65dvh,0.9rem)] text-[#F6F2E7] font-semibold flex items-center justify-center gap-1.5 [text-shadow:0_2px_8px_rgba(0,0,0,0.92)]">
               <Clock className="w-3.5 h-3.5 text-[#F3D478] shrink-0" />
               <span>
                 {schedule.isSunriseUpcoming
@@ -96,10 +116,27 @@ export const ScreensaverHome: React.FC<ScreensaverHomeProps> = ({
           </div>
         </button>
 
-        {/* Centerpiece Hero: Digital Clock + Dates (Clear of Arch) + Attached Next Prayer Strip */}
-        <div className="order-1 tv:order-2 tv:col-span-6 relative rounded-3xl border-2 border-[#F3D478] bg-gradient-to-b from-[#0A382E]/96 via-[#072720]/96 to-[#051B16] overflow-hidden shadow-[0_0_32px_rgba(243,212,120,0.28)] flex flex-col justify-between min-h-[245px] tv:min-h-0">
+        {/* Centerpiece Hero: Animated Video Background + Enlarged Digital Clock + Dates + Attached Next Prayer Strip */}
+        <div className="order-1 tv:order-2 tv:col-span-6 relative rounded-3xl border-2 border-[#F3D478] bg-gradient-to-b from-[#0A382E] via-[#072720] to-[#051B16] overflow-hidden shadow-[0_0_32px_rgba(243,212,120,0.28)] flex flex-col justify-between min-h-[260px] tv:min-h-0">
+          {/* Animated Video Background for the Clock Card */}
+          {!clockVideoError && (
+            <video
+              autoPlay
+              loop
+              muted
+              playsInline
+              preload="auto"
+              aria-hidden="true"
+              onError={() => setClockVideoError(true)}
+              className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none"
+            >
+              <source src="/assets/clock-bg.mp4" type="video/mp4" />
+            </video>
+          )}
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(4,20,16,0.18)_0%,rgba(4,18,14,0.42)_100%)] pointer-events-none" />
+
           {/* Golden Mihrab Arch Framing the Clock Without Crossing Digits */}
-          <div className="relative flex-1 min-h-0 overflow-hidden flex flex-col items-center justify-center px-4 sm:px-6 pt-7 sm:pt-8 tv:pt-[clamp(1.25rem,3.4dvh,2.2rem)] pb-2 tv:pb-[clamp(0.35rem,1dvh,0.75rem)] text-center">
+          <div className="relative z-10 flex-1 min-h-0 overflow-hidden flex flex-col items-center justify-center px-4 sm:px-6 pt-5 sm:pt-6 tv:pt-[clamp(0.85rem,2.3dvh,1.5rem)] pb-2 tv:pb-[clamp(0.3rem,0.9dvh,0.7rem)] text-center">
             <svg
               viewBox="0 0 420 210"
               preserveAspectRatio="none"
@@ -108,10 +145,10 @@ export const ScreensaverHome: React.FC<ScreensaverHomeProps> = ({
             >
               <path
                 d="M10 206 V46 C10 22, 108 10, 210 4 C312 10, 410 22, 410 46 V206"
-                fill="rgba(5, 26, 21, 0.44)"
+                fill="rgba(5, 26, 21, 0.14)"
                 stroke="url(#center-clock-arch-gold)"
                 strokeWidth="2.4"
-                strokeOpacity="0.68"
+                strokeOpacity="0.78"
                 vectorEffect="non-scaling-stroke"
               />
               <defs>
@@ -125,28 +162,28 @@ export const ScreensaverHome: React.FC<ScreensaverHomeProps> = ({
 
             <div className="relative z-10 w-full flex flex-col items-center justify-center">
               <div className="flex items-baseline justify-center gap-1.5" dir="ltr">
-                <span className="text-5xl sm:text-6xl tv:text-[clamp(2.35rem,7.6dvh,5.25rem)] font-black tracking-tight text-[#FFFDF5] tabular-nums leading-none drop-shadow-[0_3px_14px_rgba(0,0,0,0.55)]">
+                <span className="text-[3.75rem] sm:text-[4.75rem] tv:text-[clamp(2.85rem,10.2dvh,6.75rem)] font-black tracking-tight text-[#FFFDF5] tabular-nums leading-none [text-shadow:0_4px_18px_rgba(0,0,0,0.92),0_1px_5px_rgba(0,0,0,0.9)]">
                   {liveClock.main}
                 </span>
                 {liveClock.seconds && (
-                  <span className="text-2xl sm:text-3xl tv:text-[clamp(1.2rem,3.8dvh,2.6rem)] font-extrabold text-[#F3D478] tabular-nums leading-none">
+                  <span className="text-3xl sm:text-4xl tv:text-[clamp(1.45rem,5dvh,3.2rem)] font-extrabold text-[#F3D478] tabular-nums leading-none [text-shadow:0_3px_12px_rgba(0,0,0,0.9)]">
                     :{liveClock.seconds}
                   </span>
                 )}
               </div>
 
               {liveClock.period && (
-                <div className="mt-0.5 text-xs sm:text-sm tv:text-[clamp(0.65rem,1.45dvh,0.875rem)] font-bold text-[#F3D478]">
+                <div className="mt-0.5 text-xs sm:text-sm tv:text-[clamp(0.68rem,1.5dvh,0.92rem)] font-bold text-[#F3D478] [text-shadow:0_2px_8px_rgba(0,0,0,0.9)]">
                   {liveClock.period}
                 </div>
               )}
 
               {/* Hijri & Gregorian Dates Clearly Contained Below Clock */}
-              <div className="mt-1.5 tv:mt-[clamp(0.25rem,0.9dvh,0.65rem)] space-y-0.5">
-                <div className="text-base sm:text-lg tv:text-[clamp(0.82rem,2.15dvh,1.4rem)] font-bold text-[#F8E4A0] leading-snug drop-shadow">
+              <div className="mt-1 tv:mt-[clamp(0.2rem,0.7dvh,0.5rem)] space-y-0.5">
+                <div className="text-base sm:text-lg tv:text-[clamp(0.84rem,2.2dvh,1.42rem)] font-bold text-[#F8E4A0] leading-snug [text-shadow:0_2px_10px_rgba(0,0,0,0.92)]">
                   {hijriDate}
                 </div>
-                <div className="text-xs sm:text-sm tv:text-[clamp(0.72rem,1.7dvh,1.02rem)] font-medium text-[#E2ECE9] leading-snug">
+                <div className="text-xs sm:text-sm tv:text-[clamp(0.72rem,1.7dvh,1.02rem)] font-semibold text-[#F6F2E7] leading-snug [text-shadow:0_2px_8px_rgba(0,0,0,0.92)]">
                   {gregorianDate}
                 </div>
               </div>
@@ -154,7 +191,7 @@ export const ScreensaverHome: React.FC<ScreensaverHomeProps> = ({
           </div>
 
           {/* Attached Darker Footer Strip: Next Prayer Countdown */}
-          <div className="relative z-20 bg-[#041511]/96 border-t-2 border-[#D4AF37]/45 px-4 sm:px-6 py-2 tv:py-[clamp(0.32rem,1.05dvh,0.75rem)] shrink-0 space-y-1 tv:space-y-[clamp(0.2rem,0.6dvh,0.45rem)]">
+          <div className="relative z-20 bg-[#041511]/82 backdrop-blur-sm border-t-2 border-[#D4AF37]/45 px-4 sm:px-6 py-2 tv:py-[clamp(0.3rem,0.95dvh,0.7rem)] shrink-0 space-y-1 tv:space-y-[clamp(0.18rem,0.55dvh,0.4rem)]">
             <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 text-center">
               <PrayerIconSvg
                 prayerKey={schedule.nextPrayer.key}
@@ -188,8 +225,8 @@ export const ScreensaverHome: React.FC<ScreensaverHomeProps> = ({
           </div>
         </div>
 
-        {/* Flank 2: Mosque Arch Scene + City Picker + Jumuah ("الجمعة") */}
-        <div className="order-3 tv:order-3 tv:col-span-3 relative rounded-3xl border-2 border-[#F3D478] bg-[#06231D]/90 overflow-hidden min-h-[170px] tv:min-h-0 flex flex-col justify-between p-3.5 tv:p-[clamp(0.45rem,1.3dvh,1rem)] text-center shadow-[0_0_22px_rgba(243,212,120,0.22)]">
+        {/* Flank 2: Residence & Nearest Mosque Picker + Daily Verse ("آية اليوم") + Qibla */}
+        <div className="order-3 tv:order-3 tv:col-span-3 relative rounded-3xl border-2 border-[#F3D478] bg-[#06231D]/90 overflow-hidden min-h-[195px] tv:min-h-0 flex flex-col justify-between p-3 tv:p-[clamp(0.45rem,1.25dvh,0.95rem)] text-center shadow-[0_0_22px_rgba(243,212,120,0.22)]">
           <MosqueSunsetArtwork className="absolute inset-0 w-full h-full object-cover" />
           {!mosqueImgError && (
             <img
@@ -225,50 +262,90 @@ export const ScreensaverHome: React.FC<ScreensaverHomeProps> = ({
             </defs>
           </svg>
 
-          <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_center,rgba(5,26,21,0.72)_0%,rgba(4,20,16,0.88)_100%)]" />
+          <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_center,rgba(5,26,21,0.26)_0%,rgba(4,20,16,0.48)_100%)]" />
 
-          {/* City Selector Pill */}
-          <div className="relative z-10 flex justify-center">
+          {/* Residence City & Nearest Mosque Selector Button */}
+          <div className="relative z-10 flex flex-col items-center gap-1 shrink-0">
             <button
               type="button"
               data-tv-focusable="true"
               onClick={onOpenCityModal}
-              className="min-h-[36px] tv:min-h-[clamp(1.9rem,4.4dvh,2.4rem)] max-w-full px-3 py-1 rounded-2xl border-2 border-[#F3D478]/90 bg-[#051F19]/88 backdrop-blur-md text-[#F8E4A0] text-xs sm:text-sm tv:text-[clamp(0.7rem,1.65dvh,0.9rem)] font-bold flex items-center gap-1.5 hover:border-[#FFF1B8] hover:bg-[#082C25] transition-all cursor-pointer shadow-[0_0_14px_rgba(243,212,120,0.22)]"
+              className="min-h-[34px] tv:min-h-[clamp(1.85rem,4.1dvh,2.35rem)] max-w-full px-3 py-1 rounded-2xl border-2 border-[#F3D478]/90 bg-[#051F19]/82 backdrop-blur-md text-[#F8E4A0] text-xs sm:text-sm tv:text-[clamp(0.7rem,1.6dvh,0.88rem)] font-bold flex items-center gap-1.5 hover:border-[#FFF1B8] hover:bg-[#082C25] transition-all cursor-pointer shadow-[0_0_14px_rgba(243,212,120,0.22)]"
             >
               {settings.city.isCustomGps ? (
                 <Navigation className="w-3.5 h-3.5 text-[#F3D478] shrink-0" />
               ) : (
                 <MapPin className="w-3.5 h-3.5 text-[#F3D478] shrink-0" />
               )}
-              <span className="truncate">{cityLabel.name}</span>
+              <span className="truncate">
+                {cityLabel.mosqueName
+                  ? `${cityLabel.mosqueName} · ${cityLabel.name}`
+                  : cityLabel.name}
+              </span>
               <ChevronDown className="w-3.5 h-3.5 text-[#F3D478] shrink-0" />
             </button>
           </div>
 
-          {/* Jumuah Time Showcase */}
-          <div className="relative z-10 my-auto flex flex-col items-center justify-center py-0.5">
-            <div className="text-xl sm:text-2xl tv:text-[clamp(1rem,2.6dvh,1.75rem)] font-bold text-[#F3D478] drop-shadow">
-              {t.home.jumuahTitle}
+          {/* Daily Verse ("آية اليوم") Showcase in Place of Jumuah Card */}
+          <div className="relative z-10 my-auto flex flex-col items-center justify-center py-1 px-1 min-h-0">
+            <div className="flex items-center justify-center gap-2 mb-1">
+              <button
+                type="button"
+                data-tv-focusable="true"
+                onClick={() => setVerseOffset((v) => v - 1)}
+                aria-label={t.home.prev}
+                title={t.home.prev}
+                className="w-6 h-6 tv:w-[clamp(1.35rem,3dvh,1.75rem)] tv:h-[clamp(1.35rem,3dvh,1.75rem)] rounded-lg border border-[#F3D478]/75 bg-[#051F19]/75 text-[#F3D478] hover:border-[#FFF1B8] flex items-center justify-center transition-colors cursor-pointer"
+              >
+                {isRtl ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronLeft className="w-3.5 h-3.5" />}
+              </button>
+
+              <div className="inline-flex items-center gap-1.5 text-sm sm:text-base tv:text-[clamp(0.85rem,2.15dvh,1.28rem)] font-bold text-[#F3D478] [text-shadow:0_2px_10px_rgba(0,0,0,0.92),0_0_4px_rgba(0,0,0,0.85)]">
+                <BookOpen className="w-4 h-4 text-[#F3D478] shrink-0" />
+                <span>{t.home.tabVerse}</span>
+              </div>
+
+              <button
+                type="button"
+                data-tv-focusable="true"
+                onClick={() => setVerseOffset((v) => v + 1)}
+                aria-label={t.home.next}
+                title={t.home.next}
+                className="w-6 h-6 tv:w-[clamp(1.35rem,3dvh,1.75rem)] tv:h-[clamp(1.35rem,3dvh,1.75rem)] rounded-lg border border-[#F3D478]/75 bg-[#051F19]/75 text-[#F3D478] hover:border-[#FFF1B8] flex items-center justify-center transition-colors cursor-pointer"
+              >
+                {isRtl ? <ChevronLeft className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+              </button>
             </div>
+
+            <p
+              dir="rtl"
+              className={`font-amiri font-bold text-[#FFFDF5] leading-[1.45] [text-shadow:0_2px_12px_rgba(0,0,0,0.95),0_1px_4px_rgba(0,0,0,0.95)] line-clamp-4 ${
+                isLongVerse
+                  ? 'text-sm sm:text-base tv:text-[clamp(0.8rem,1.95dvh,1.15rem)]'
+                  : 'text-base sm:text-lg tv:text-[clamp(0.95rem,2.35dvh,1.42rem)]'
+              }`}
+            >
+              ﴿ {dailyVerse.text} ﴾
+            </p>
 
             <div
-              className="mt-1 tv:mt-[clamp(0.2rem,0.7dvh,0.5rem)] text-4xl sm:text-5xl tv:text-[clamp(1.85rem,5.4dvh,4rem)] font-black text-[#FFFDF5] tabular-nums tracking-tight leading-none drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)]"
-              dir="ltr"
+              dir="rtl"
+              className="mt-1 text-[11px] sm:text-xs tv:text-[clamp(0.65rem,1.45dvh,0.85rem)] font-semibold text-[#F8E4A0] [text-shadow:0_2px_8px_rgba(0,0,0,0.95)]"
             >
-              {schedule.jumuahFormattedTime}
+              ({dailyVerse.reference})
             </div>
+          </div>
 
-            <div className="w-20 h-px bg-gradient-to-r from-transparent via-[#F3D478]/80 to-transparent my-2 tv:my-[clamp(0.25rem,0.8dvh,0.55rem)]" />
-
-            <div className="text-xs sm:text-sm tv:text-[clamp(0.68rem,1.65dvh,0.9rem)] text-[#D7E3DF] flex items-center justify-center gap-1.5 tabular-nums">
+          {/* Qibla Bearing Footer */}
+          <div className="relative z-10 flex flex-col items-center shrink-0">
+            <div className="w-20 h-px bg-gradient-to-r from-transparent via-[#F3D478]/85 to-transparent mb-1.5 tv:mb-[clamp(0.2rem,0.65dvh,0.45rem)]" />
+            <div className="text-xs sm:text-sm tv:text-[clamp(0.68rem,1.6dvh,0.88rem)] text-[#F6F2E7] font-semibold flex items-center justify-center gap-1.5 tabular-nums [text-shadow:0_2px_8px_rgba(0,0,0,0.92)]">
               <Compass className="w-3.5 h-3.5 text-[#F3D478] shrink-0" />
               <span>
                 {t.home.qiblaShort}: {schedule.qiblaBearing}°
               </span>
             </div>
           </div>
-
-          <div className="h-0.5" aria-hidden="true" />
         </div>
       </div>
 

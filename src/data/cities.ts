@@ -1,4 +1,4 @@
-import { CityOption } from '../types';
+import { CalculationMethodId, CityOption } from '../types';
 
 export const CITIES: CityOption[] = [
   {
@@ -279,6 +279,25 @@ export function isCoordinatesInFrance(lat: number, lng: number): boolean {
   return lat >= 41.3 && lat <= 51.2 && lng >= -5.2 && lng <= 9.6;
 }
 
+export function inferCalculationMethod(
+  countryCode: string | undefined,
+  lat: number,
+  lng: number
+): CalculationMethodId {
+  const cc = (countryCode || '').toLowerCase();
+  if (cc === 'fr' || isCoordinatesInFrance(lat, lng)) return 'UOIF';
+  if (cc === 'sa') return 'UmmAlQura';
+  if (cc === 'ae') return 'Dubai';
+  if (cc === 'qa') return 'Qatar';
+  if (cc === 'kw') return 'Kuwait';
+  if (cc === 'eg' || cc === 'sd') return 'Egyptian';
+  if (cc === 'tr') return 'Turkey';
+  if (cc === 'pk' || cc === 'in' || cc === 'af' || cc === 'bd') return 'Karachi';
+  if (cc === 'us' || cc === 'ca') return 'NorthAmerica';
+  if (cc === 'my' || cc === 'id' || cc === 'sg' || cc === 'bn') return 'Singapore';
+  return 'MuslimWorldLeague';
+}
+
 export function resolveCityFromCoords(lat: number, lng: number): CityOption {
   let nearest: CityOption | null = null;
   let minDist = Infinity;
@@ -291,7 +310,7 @@ export function resolveCityFromCoords(lat: number, lng: number): CityOption {
   }
 
   const inFrance = isCoordinatesInFrance(lat, lng);
-  const method = inFrance ? 'UOIF' : nearest?.defaultMethod ?? 'MuslimWorldLeague';
+  const method = inFrance ? 'UOIF' : nearest?.defaultMethod ?? inferCalculationMethod(undefined, lat, lng);
 
   if (nearest && minDist < 0.45) {
     return {

@@ -18,13 +18,13 @@ import { AboutView } from './components/AboutView';
 import { AdhanOverlay, AdhanOverlayStage } from './components/AdhanOverlay';
 import { BottomTicker } from './components/BottomTicker';
 import { CityModal } from './components/CityModal';
-import { MosqueBrandEmblem } from './components/IslamicArtwork';
+import { BasmalaBanner, MosqueBrandEmblem } from './components/IslamicArtwork';
 import { NotificationsView } from './components/NotificationsView';
 import { QiblaView } from './components/QiblaView';
 import { QuranModal } from './components/QuranModal';
 import { ScreensaverHome } from './components/ScreensaverHome';
 import { SettingsView } from './components/SettingsView';
-import { CITIES, resolveCityFromCoords } from './data/cities';
+import { CITIES } from './data/cities';
 import { ADHAN_DUA } from './data/islamicContent';
 import { buildSurahAudioUrl, QURAN_SURAHS } from './data/quranSurahs';
 import { getCityDisplayName, resolveSystemLanguage, TRANSLATIONS } from './i18n/translations';
@@ -48,6 +48,7 @@ import {
   setAdhanDuaVolume,
   stopAdhanDua,
 } from './utils/audioStorage';
+import { fetchNearbyMosques, reverseGeocodeResidence } from './utils/locationService';
 import { computePrayerSchedule } from './utils/prayerService';
 import { useTvRemoteNavigation } from './utils/tvNavigation';
 
@@ -229,18 +230,35 @@ export default function App() {
       .catch(() => {});
   }, []);
 
-  // Automatic Geolocation on startup when mode is 'auto'
+  // Automatic Geolocation on startup when mode is 'auto' (resolves city + nearest mosque)
   useEffect(() => {
     if (settings.citySelectionMode !== 'auto') return;
     if (typeof navigator === 'undefined' || !navigator.geolocation) return;
 
     let cancelled = false;
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
+      async (pos) => {
         if (cancelled) return;
         const lat = Math.round(pos.coords.latitude * 10000) / 10000;
         const lng = Math.round(pos.coords.longitude * 10000) / 10000;
-        const resolvedCity = resolveCityFromCoords(lat, lng);
+        let resolvedCity = await reverseGeocodeResidence(lat, lng, resolvedLang);
+        if (cancelled) return;
+        try {
+          const nearby = await fetchNearbyMosques(lat, lng, resolvedLang);
+          if (!cancelled && nearby.length > 0) {
+            const nearest = nearby[0];
+            resolvedCity = {
+              ...resolvedCity,
+              latitude: nearest.latitude,
+              longitude: nearest.longitude,
+              mosqueName: nearest.name,
+              mosqueDistanceM: nearest.distanceM,
+            };
+          }
+        } catch {
+          // Keep resolved city coordinates cleanly if Overpass is unreachable
+        }
+        if (cancelled) return;
 
         setSettings((prev) => ({
           ...prev,
@@ -258,7 +276,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [settings.citySelectionMode]);
+  }, [settings.citySelectionMode, resolvedLang]);
 
   // Live clock 1-second tick
   useEffect(() => {
@@ -520,7 +538,8 @@ export default function App() {
   // Trigger Adhan Playback & Overlay (Adhan -> Post-Adhan Dua -> Prominent Daily Verse Window)
   const triggerAdhan = useCallback(
     async (prayerKey: PrayerKey) => {
-      const prayerName = t.prayers[prayerKey];
+      const isFridayDhuhr = prayerKey === 'dhuhr' && new Date().getDay() === 5;
+      const prayerName = isFridayDhuhr ? t.home.jumuahTitle : t.prayers[prayerKey];
       const slot: AudioSlot = prayerKey === 'fajr' ? 'fajr' : 'regular';
       const sessionId = ++adhanSessionIdRef.current;
 
@@ -587,10 +606,13 @@ export default function App() {
         Notification.permission === 'granted'
       ) {
         try {
+          const fullPlace = cityLabel.mosqueName
+            ? `${cityLabel.mosqueName} · ${cityLabel.name}`
+            : cityLabel.name;
           new Notification(
             prayerKey === 'sunrise'
-              ? `${t.adhanOverlay.sunriseNow} — ${cityLabel.name}`
-              : `${t.adhanOverlay.adhanNow(prayerName)} — ${cityLabel.name}`
+              ? `${t.adhanOverlay.sunriseNow} — ${fullPlace}`
+              : `${t.adhanOverlay.adhanNow(prayerName)} — ${fullPlace}`
           );
         } catch {
           // Ignore notification failure on TV browsers
@@ -599,11 +621,13 @@ export default function App() {
     },
     [
       t.prayers,
+      t.home.jumuahTitle,
       t.adhanOverlay,
       settings.enableSound,
       settings.adhanVolume,
       settings.enableNotifications,
       cityLabel.name,
+      cityLabel.mosqueName,
       clearAdhanStageTimer,
       pauseQuran,
     ]
@@ -709,10 +733,25 @@ export default function App() {
     }
     setGpsDetecting(true);
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
+      async (pos) => {
         const lat = Math.round(pos.coords.latitude * 10000) / 10000;
         const lng = Math.round(pos.coords.longitude * 10000) / 10000;
-        const resolvedCity = resolveCityFromCoords(lat, lng);
+        let resolvedCity = await reverseGeocodeResidence(lat, lng, resolvedLang);
+        try {
+          const nearby = await fetchNearbyMosques(lat, lng, resolvedLang);
+          if (nearby.length > 0) {
+            const nearest = nearby[0];
+            resolvedCity = {
+              ...resolvedCity,
+              latitude: nearest.latitude,
+              longitude: nearest.longitude,
+              mosqueName: nearest.name,
+              mosqueDistanceM: nearest.distanceM,
+            };
+          }
+        } catch {
+          // Fallback silently to resolved city coordinates
+        }
         setSettings((prev) => ({
           ...prev,
           city: resolvedCity,
@@ -727,7 +766,7 @@ export default function App() {
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
     );
-  }, []);
+  }, [resolvedLang]);
 
   const handleToggleFullscreen = useCallback(async () => {
     const entering = !document.fullscreenElement;
@@ -837,26 +876,60 @@ export default function App() {
         className="fixed inset-0 pointer-events-none z-0 bg-[linear-gradient(180deg,rgba(5,36,28,0.74)_0%,rgba(6,44,34,0.70)_50%,rgba(4,26,20,0.80)_100%)]"
       />
 
-      {/* PURE GOLDEN BASMALA AT THE VERY TOP (WITHOUT ORNAMENT) */}
-      <div className="relative z-20 w-full max-w-[1720px] mx-auto px-3 sm:px-6 pt-2 tv:pt-[clamp(0.3rem,0.95dvh,0.7rem)] pb-0.5 flex items-center justify-center shrink-0 pointer-events-none">
-        <p
-          dir="rtl"
-          className="font-amiri font-bold text-center text-[clamp(1.7rem,4.8vw,3.15rem)] tv:text-[clamp(1.65rem,4.3dvh,3.1rem)] leading-[1.18] text-[#F8E4A0] [text-shadow:0_2px_14px_rgba(243,212,120,0.45),0_2px_4px_rgba(0,0,0,0.85)] select-none"
-        >
-          بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
-        </p>
+      {/* MOBILE BASMALA BANNER */}
+      <div className="tv:hidden relative z-20 w-full px-3 pt-2 pb-0.5 flex items-center justify-center shrink-0 pointer-events-none">
+        <BasmalaBanner
+          className="w-[min(86vw,310px)]"
+          textClassName="text-[clamp(1.05rem,4.6vw,1.4rem)]"
+        />
       </div>
 
-      {/* TOP ACTION BAR (SHIFTED CLEANLY BELOW BASMALA) */}
-      <header className="relative z-20 w-full max-w-[1720px] mx-auto px-4 sm:px-6 tv:px-6 pt-0.5 pb-1 flex items-center justify-between gap-2 sm:gap-3 shrink-0">
+      {/* TOP ACTION BAR (APP TITLE · BASMALA + HORIZONTAL TASKBAR · GPS & CONTROLS) */}
+      <header className="relative z-20 w-full max-w-[1720px] mx-auto px-3 sm:px-5 tv:px-5 pt-1 tv:pt-[clamp(0.35rem,0.9dvh,0.65rem)] pb-1 flex items-center justify-between gap-2 sm:gap-3 shrink-0">
         <div className="flex items-center gap-2 sm:gap-3 min-w-0 shrink-0">
-          <MosqueBrandEmblem className="w-[52px] h-[48px] sm:w-[68px] sm:h-[64px] tv:w-[clamp(3.2rem,8dvh,6.2rem)] tv:h-[clamp(3rem,7.4dvh,5.8rem)]" />
-          <h1 className="text-base sm:text-xl tv:text-[clamp(1.05rem,2.4dvh,1.75rem)] font-bold text-[#F8E4A0] whitespace-nowrap">
+          <MosqueBrandEmblem className="w-[68px] h-[68px] sm:w-[82px] sm:h-[82px] tv:w-[clamp(4.75rem,11.5dvh,7.5rem)] tv:h-[clamp(4.75rem,11.5dvh,7.5rem)]" />
+          <h1 className="text-base sm:text-lg tv:text-[clamp(1rem,2.2dvh,1.6rem)] font-bold text-[#F8E4A0] whitespace-nowrap">
             {t.appTitle}
           </h1>
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+        {/* Center Stack: Basmala Banner Directly Above & Proportional to Horizontal Taskbar */}
+        <div className="hidden tv:flex flex-col items-center justify-center gap-1 shrink-0">
+          <BasmalaBanner
+            className="w-[248px] lg:w-[272px] xl:w-[298px]"
+            textClassName="text-[clamp(0.95rem,1.45vw,1.28rem)] tv:text-[clamp(0.92rem,2.2dvh,1.3rem)]"
+          />
+
+          <nav
+            aria-label="Main Navigation"
+            className="flex items-center justify-center gap-2 lg:gap-2.5 shrink-0"
+          >
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  data-tv-focusable="true"
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => setActiveTab(item.id)}
+                  aria-label={item.label}
+                  title={item.label}
+                  className={`h-10 w-10 lg:h-11 lg:w-11 xl:h-12 xl:w-12 rounded-2xl border-2 flex items-center justify-center transition-all cursor-pointer ${
+                    active
+                      ? 'border-[#FFF1B8] bg-gradient-to-l from-[#F5D67B] to-[#D4A543] text-[#051E19] shadow-[0_0_20px_rgba(243,212,120,0.45)]'
+                      : 'border-[#F3D478]/85 bg-[#07261F]/85 text-[#F6F2E7] hover:border-[#FFF1B8] hover:bg-[#0A3128] shadow-[0_0_12px_rgba(243,212,120,0.16)]'
+                  }`}
+                >
+                  <Icon className={`w-5 h-5 lg:w-6 lg:h-6 shrink-0 ${active ? 'text-[#051E19]' : 'text-[#D4AF37]'}`} />
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {/* Quick GPS Location Button next to Holy Quran Controls */}
           <button
             type="button"
@@ -911,7 +984,7 @@ export default function App() {
               title={t.quranBtn}
             >
               <BookOpen className="w-4 h-4 tv:w-5 tv:h-5 shrink-0" />
-              <span className="hidden sm:inline whitespace-nowrap">
+              <span className="hidden lg:inline whitespace-nowrap">
                 {quranIsPlaying && !audioMeta.quran
                   ? (() => {
                       const s = QURAN_SURAHS.find((item) => item.number === settings.quranSurahNumber);
@@ -927,7 +1000,7 @@ export default function App() {
             type="button"
             data-tv-focusable="true"
             onClick={() => handleUpdateSettings({ enableSound: !settings.enableSound })}
-            className="min-h-[40px] min-w-[40px] tv:min-h-[42px] px-3 rounded-xl border-2 border-[#F3D478] bg-[#07261F]/85 text-[#F3D478] hover:border-[#FFF1B8] flex items-center justify-center gap-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer shadow-[0_0_12px_rgba(243,212,120,0.2)]"
+            className="min-h-[40px] min-w-[40px] tv:min-h-[42px] px-2.5 xl:px-3 rounded-xl border-2 border-[#F3D478] bg-[#07261F]/85 text-[#F3D478] hover:border-[#FFF1B8] flex items-center justify-center gap-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer shadow-[0_0_12px_rgba(243,212,120,0.2)]"
             aria-label={settings.enableSound ? t.muteLabel : t.unmuteLabel}
             title={settings.enableSound ? t.muteLabel : t.unmuteLabel}
           >
@@ -936,7 +1009,7 @@ export default function App() {
             ) : (
               <VolumeX className="w-4 h-4 tv:w-5 tv:h-5 text-[#8CA8A0]" />
             )}
-            <span className="hidden md:inline whitespace-nowrap">
+            <span className="hidden xl:inline whitespace-nowrap">
               {settings.enableSound ? t.soundOn : t.soundMuted}
             </span>
           </button>
@@ -945,7 +1018,7 @@ export default function App() {
             type="button"
             data-tv-focusable="true"
             onClick={handleToggleFullscreen}
-            className="min-h-[40px] min-w-[40px] tv:min-h-[42px] px-3 rounded-xl border-2 border-[#F3D478] bg-[#07261F]/85 text-[#F3D478] hover:border-[#FFF1B8] flex items-center justify-center gap-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer shadow-[0_0_12px_rgba(243,212,120,0.2)]"
+            className="min-h-[40px] min-w-[40px] tv:min-h-[42px] px-2.5 xl:px-3 rounded-xl border-2 border-[#F3D478] bg-[#07261F]/85 text-[#F3D478] hover:border-[#FFF1B8] flex items-center justify-center gap-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer shadow-[0_0_12px_rgba(243,212,120,0.2)]"
             aria-label={isFullscreen ? t.exitFullscreen : t.fullscreen}
             title={isFullscreen ? t.exitFullscreen : t.fullscreen}
           >
@@ -954,7 +1027,7 @@ export default function App() {
             ) : (
               <Maximize2 className="w-4 h-4 tv:w-5 tv:h-5" />
             )}
-            <span className="hidden sm:inline whitespace-nowrap">
+            <span className="hidden xl:inline whitespace-nowrap">
               {isFullscreen ? t.exitFullscreen : t.fullscreen}
             </span>
           </button>
@@ -963,43 +1036,10 @@ export default function App() {
 
       {/* MAIN SHELL */}
       <div
-        className={`relative z-10 flex-1 min-h-0 w-full max-w-[1720px] mx-auto px-3 sm:px-5 tv:px-5 pt-1 pb-24 flex flex-col tv:flex-row gap-2.5 tv:gap-3 ${
+        className={`relative z-10 flex-1 min-h-0 w-full max-w-[1720px] mx-auto px-3 sm:px-5 tv:px-5 pt-1 pb-24 flex flex-col ${
           activeTab === 'home' ? 'tv:pb-1.5' : 'tv:pb-16'
         }`}
       >
-        <aside
-          aria-label="Main Navigation"
-          data-tv-sidebar="true"
-          className={`hidden tv:flex flex-col items-center gap-2.5 w-16 lg:w-[70px] shrink-0 ${
-            activeTab === 'home'
-              ? 'justify-center'
-              : 'justify-start tv:sticky tv:top-4 tv:self-start pt-1'
-          }`}
-        >
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                data-tv-focusable="true"
-                aria-current={active ? 'page' : undefined}
-                onClick={() => setActiveTab(item.id)}
-                aria-label={item.label}
-                title={item.label}
-                className={`h-13 w-13 lg:h-14 lg:w-14 rounded-2xl border-2 flex items-center justify-center transition-all cursor-pointer ${
-                  active
-                    ? 'border-[#FFF1B8] bg-gradient-to-l from-[#F5D67B] to-[#D4A543] text-[#051E19] shadow-[0_0_24px_rgba(243,212,120,0.45)]'
-                    : 'border-[#F3D478]/85 bg-[#07261F]/85 text-[#F6F2E7] hover:border-[#FFF1B8] hover:bg-[#0A3128] shadow-[0_0_12px_rgba(243,212,120,0.16)]'
-                }`}
-              >
-                <Icon className={`w-6 h-6 lg:w-7 lg:h-7 shrink-0 ${active ? 'text-[#051E19]' : 'text-[#D4AF37]'}`} />
-              </button>
-            );
-          })}
-        </aside>
-
         <main
           className={`flex-1 min-w-0 min-h-0 flex flex-col ${
             activeTab === 'home' ? 'justify-center' : 'justify-start'
@@ -1124,7 +1164,7 @@ export default function App() {
         lang={resolvedLang}
         prayerKey={adhanOverlayState.prayerKey}
         prayerName={adhanOverlayState.prayerName}
-        cityName={cityLabel.name}
+        cityName={cityLabel.mosqueName ? `${cityLabel.mosqueName} · ${cityLabel.name}` : cityLabel.name}
         audioSource={adhanOverlayState.audioSource}
         showDua={settings.showAdhanDuaOverlay}
         stage={adhanOverlayState.stage}

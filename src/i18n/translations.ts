@@ -50,8 +50,32 @@ const CITY_LOCALE_MAP: Record<string, { en: [string, string]; fr: [string, strin
   newyork: { en: ['New York', 'United States'], fr: ['New York', 'États-Unis'] },
 };
 
-export function getCityDisplayName(city: CityOption, lang: ResolvedLanguage): { name: string; country: string } {
+export function getCityDisplayName(
+  city: CityOption,
+  lang: ResolvedLanguage
+): { name: string; country: string; mosqueName?: string } {
+  const mosqueName = city.mosqueName?.trim() || undefined;
+
   if (city.id.startsWith('gps-') && city.isCustomGps) {
+    const hasResolvedName =
+      city.nameAr &&
+      city.nameAr !== 'موقعي الحالي (GPS)' &&
+      !city.nameAr.includes('GPS');
+    if (hasResolvedName) {
+      const resolvedName =
+        lang === 'en'
+          ? city.nameEn || city.nameAr
+          : lang === 'fr'
+          ? city.nameFr || city.nameEn || city.nameAr
+          : city.nameAr;
+      const resolvedCountry =
+        lang === 'en'
+          ? city.countryEn || city.countryAr
+          : lang === 'fr'
+          ? city.countryFr || city.countryEn || city.countryAr
+          : city.countryAr;
+      return { name: resolvedName, country: resolvedCountry, mosqueName };
+    }
     return {
       name:
         lang === 'ar'
@@ -60,6 +84,7 @@ export function getCityDisplayName(city: CityOption, lang: ResolvedLanguage): { 
           ? 'Ma position (GPS)'
           : 'Current Location (GPS)',
       country: city.countryAr,
+      mosqueName,
     };
   }
   if (city.id.startsWith('custom-')) {
@@ -73,18 +98,26 @@ export function getCityDisplayName(city: CityOption, lang: ResolvedLanguage): { 
           ? 'Lieu personnalisé'
           : 'Custom Location',
       country: city.countryAr,
+      mosqueName,
     };
   }
 
   if (lang === 'en' || lang === 'fr') {
     const localized = CITY_LOCALE_MAP[city.id]?.[lang];
     if (localized) {
-      return { name: localized[0], country: localized[1] };
+      return { name: localized[0], country: localized[1], mosqueName };
     }
-    const fallbackName = city.id.charAt(0).toUpperCase() + city.id.slice(1);
-    return { name: city.nameEn || fallbackName, country: city.countryEn || city.countryAr };
+    const localizedName =
+      lang === 'fr'
+        ? city.nameFr || city.nameEn || city.nameAr
+        : city.nameEn || city.nameAr;
+    const localizedCountry =
+      lang === 'fr'
+        ? city.countryFr || city.countryEn || city.countryAr
+        : city.countryEn || city.countryAr;
+    return { name: localizedName, country: localizedCountry, mosqueName };
   }
-  return { name: city.nameAr, country: city.countryAr };
+  return { name: city.nameAr, country: city.countryAr, mosqueName };
 }
 
 export interface TranslationPack {
@@ -129,6 +162,8 @@ export interface TranslationPack {
   };
   cityModal: {
     title: string;
+    step1Label: string;
+    step2Label: string;
     detectGps: string;
     detectingGps: string;
     manualCoords: string;
@@ -137,7 +172,21 @@ export interface TranslationPack {
     lngPlaceholder: string;
     applyCoords: string;
     searchPlaceholder: string;
+    searchBtn: string;
+    searchingCities: string;
+    searchHintMin: string;
+    onlineResultsHeading: string;
+    presetCitiesHeading: string;
     noResults: string;
+    selectedResidenceLabel: string;
+    changeCityBtn: string;
+    loadingMosques: string;
+    nearestMosqueBadge: string;
+    noMosquesFound: string;
+    mosquesFetchError: string;
+    useCityDirectBtn: string;
+    retryMosquesBtn: string;
+    mosqueLabel: string;
     gpsUnsupported: string;
     gpsDenied: string;
     gpsFailed: string;
@@ -365,7 +414,9 @@ const AR_PACK: TranslationPack = {
     pm: 'مساءً',
   },
   cityModal: {
-    title: 'تحديد المدينة والموقع',
+    title: 'تحديد محل الإقامة وأقرب مسجد',
+    step1Label: '1. المدينة محل الإقامة',
+    step2Label: '2. أقرب مسجد للإقامة',
     detectGps: 'تحديد موقعي تلقائياً (GPS)',
     detectingGps: 'جاري تحديد الموقع...',
     manualCoords: 'إحداثيات يدوية',
@@ -373,11 +424,25 @@ const AR_PACK: TranslationPack = {
     latPlaceholder: 'خط العرض (Latitude)',
     lngPlaceholder: 'خط الطول (Longitude)',
     applyCoords: 'اعتماد الإحداثيات',
-    searchPlaceholder: 'ابحث عن مدينة أو دولة...',
-    noResults: 'لم يتم العثور على مدينة مطابقة. يمكنك استخدام التحديد التلقائي GPS أو الإحداثيات اليدوية.',
+    searchPlaceholder: 'ابحث عن المدينة أو الحي محل الإقامة...',
+    searchBtn: 'بحث',
+    searchingCities: 'جاري البحث عن المدينة...',
+    searchHintMin: 'اكتب اسم المدينة أو القرية للبحث في جميع دول العالم',
+    onlineResultsHeading: 'نتائج البحث عن المدن',
+    presetCitiesHeading: 'المدن الرئيسية',
+    noResults: 'لم يتم العثور على مدينة مطابقة. جرّب البحث باسم مختلف أو استخدم GPS.',
+    selectedResidenceLabel: 'محل الإقامة المختار:',
+    changeCityBtn: 'تغيير المدينة',
+    loadingMosques: 'جاري البحث عن أقرب المساجد إلى محل الإقامة...',
+    nearestMosqueBadge: 'الأقرب لإقامتك',
+    noMosquesFound: 'لم يتم العثور على مساجد مسجلة في محيط هذه النقطة. يمكنك اعتماد مواقيت المدينة مباشرة أو إعادة البحث.',
+    mosquesFetchError: 'تعذر جلب قائمة المساجد القريبة حالياً. يمكنك اعتماد مواقيت المدينة مباشرة أو إعادة المحاولة.',
+    useCityDirectBtn: 'اعتماد مواقيت المدينة مباشرة',
+    retryMosquesBtn: 'إعادة البحث عن المساجد',
+    mosqueLabel: 'مسجد',
     gpsUnsupported: 'المتصفح أو الجهاز لا يدعم تحديد الموقع التلقائي.',
-    gpsDenied: 'تم رفض إذن الموقع. يمكنك تفعيله من إعدادات الجهاز أو اختيار المدينة يدوياً.',
-    gpsFailed: 'تعذر الحصول على الإحداثيات حالياً. يرجى المحاولة مجدداً أو اختيار المدينة.',
+    gpsDenied: 'تم رفض إذن الموقع. يمكنك تفعيله من إعدادات الجهاز أو البحث عن المدينة يدوياً.',
+    gpsFailed: 'تعذر الحصول على الإحداثيات حالياً. يرجى المحاولة مجدداً أو البحث عن المدينة.',
     invalidCoords: 'يرجى إدخال خطوط عرض (-90 إلى 90) وطول (-180 إلى 180) صحيحة.',
   },
   adhanOverlay: {
@@ -616,7 +681,9 @@ const EN_PACK: TranslationPack = {
     pm: 'PM',
   },
   cityModal: {
-    title: 'City & Location',
+    title: 'Residence City & Nearest Mosque',
+    step1Label: '1. Search Residence City',
+    step2Label: '2. Nearest Mosque',
     detectGps: 'Auto-Detect Location (GPS)',
     detectingGps: 'Detecting location...',
     manualCoords: 'Manual Coordinates',
@@ -624,10 +691,24 @@ const EN_PACK: TranslationPack = {
     latPlaceholder: 'Latitude',
     lngPlaceholder: 'Longitude',
     applyCoords: 'Apply Coordinates',
-    searchPlaceholder: 'Search city or country...',
-    noResults: 'No matching city found. Use GPS auto-detection or manual coordinates.',
+    searchPlaceholder: 'Search your city, town, or neighborhood...',
+    searchBtn: 'Search',
+    searchingCities: 'Searching cities...',
+    searchHintMin: 'Type any city or town name to search worldwide',
+    onlineResultsHeading: 'City Search Results',
+    presetCitiesHeading: 'Featured Cities',
+    noResults: 'No matching city found. Try another spelling or use GPS.',
+    selectedResidenceLabel: 'Selected Residence:',
+    changeCityBtn: 'Change City',
+    loadingMosques: 'Searching for the nearest mosques to your residence...',
+    nearestMosqueBadge: 'Nearest',
+    noMosquesFound: 'No registered mosques found nearby. You can use the city coordinates directly or retry.',
+    mosquesFetchError: 'Unable to fetch nearby mosques right now. You can use the city directly or retry.',
+    useCityDirectBtn: 'Use City Prayer Times Directly',
+    retryMosquesBtn: 'Retry Mosque Search',
+    mosqueLabel: 'Mosque',
     gpsUnsupported: 'Geolocation is not supported on this browser/device.',
-    gpsDenied: 'Location permission denied. Enable it in settings or pick a city manually.',
+    gpsDenied: 'Location permission denied. Enable it in settings or search for your city.',
     gpsFailed: 'Unable to fetch GPS coordinates right now. Please try again.',
     invalidCoords: 'Please enter valid latitude (-90 to 90) and longitude (-180 to 180).',
   },
@@ -870,7 +951,9 @@ const FR_PACK: TranslationPack = {
     pm: 'Soir',
   },
   cityModal: {
-    title: 'Ville et localisation',
+    title: 'Ville de résidence et mosquée proche',
+    step1Label: '1. Ville de résidence',
+    step2Label: '2. Mosquée la plus proche',
     detectGps: 'Localisation automatique (GPS)',
     detectingGps: 'Localisation en cours...',
     manualCoords: 'Coordonnées manuelles',
@@ -878,10 +961,24 @@ const FR_PACK: TranslationPack = {
     latPlaceholder: 'Latitude',
     lngPlaceholder: 'Longitude',
     applyCoords: 'Valider les coordonnées',
-    searchPlaceholder: 'Rechercher une ville ou un pays...',
-    noResults: 'Aucune ville trouvée. Utilisez le GPS ou les coordonnées manuelles.',
+    searchPlaceholder: 'Rechercher votre ville ou commune...',
+    searchBtn: 'Rechercher',
+    searchingCities: 'Recherche en cours...',
+    searchHintMin: 'Saisissez le nom d’une ville pour rechercher dans le monde',
+    onlineResultsHeading: 'Résultats de recherche',
+    presetCitiesHeading: 'Villes principales',
+    noResults: 'Aucune ville trouvée. Essayez un autre nom ou utilisez le GPS.',
+    selectedResidenceLabel: 'Résidence choisie :',
+    changeCityBtn: 'Changer de ville',
+    loadingMosques: 'Recherche des mosquées les plus proches...',
+    nearestMosqueBadge: 'La plus proche',
+    noMosquesFound: 'Aucune mosquée trouvée à proximité. Utilisez les horaires de la ville ou réessayez.',
+    mosquesFetchError: 'Impossible de contacter le service des mosquées. Utilisez la ville directement ou réessayez.',
+    useCityDirectBtn: 'Utiliser les horaires de la ville',
+    retryMosquesBtn: 'Relancer la recherche',
+    mosqueLabel: 'Mosquée',
     gpsUnsupported: 'La géolocalisation n’est pas prise en charge sur cet appareil.',
-    gpsDenied: 'Autorisation refusée. Activez la localisation ou choisissez une ville.',
+    gpsDenied: 'Autorisation refusée. Activez la localisation ou recherchez une ville.',
     gpsFailed: 'Impossible d’obtenir la position GPS pour le moment.',
     invalidCoords: 'Veuillez saisir une latitude (-90 à 90) et longitude (-180 à 180) valides.',
   },

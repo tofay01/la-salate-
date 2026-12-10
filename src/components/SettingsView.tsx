@@ -78,7 +78,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             className="min-h-[46px] px-5 py-2.5 rounded-xl border-2 border-[#FFF1B8] bg-gradient-to-l from-[#F3D478] to-[#C89B3C] text-[#051E19] text-sm font-bold flex items-center gap-2 hover:brightness-105 transition-all cursor-pointer self-start sm:self-auto shadow-[0_0_14px_rgba(243,212,120,0.3)]"
           >
             <MapPin className="w-4 h-4" />
-            <span>{t.cityBtn(cityLabel.name)}</span>
+            <span>
+              {t.cityBtn(
+                cityLabel.mosqueName ? `${cityLabel.mosqueName} · ${cityLabel.name}` : cityLabel.name
+              )}
+            </span>
           </button>
         </div>
 

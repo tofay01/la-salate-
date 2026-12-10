@@ -28,181 +28,18 @@ export const IslamicLatticePattern: React.FC<{ className?: string }> = ({ classN
   </svg>
 );
 
-const BRAND_CREST_SRC =
-  '/assets/aistudio/Ornate_Islamic_Mosque_Plaque_with_Calligraphy_48df726d.png';
-let cachedBrandCrestUrl: string | null = null;
-let brandCrestLoadPromise: Promise<string | null> | null = null;
-
-function extractTransparentBrandCrest(): Promise<string | null> {
-  if (cachedBrandCrestUrl) return Promise.resolve(cachedBrandCrestUrl);
-  if (brandCrestLoadPromise) return brandCrestLoadPromise;
-  if (typeof window === 'undefined' || typeof document === 'undefined') {
-    return Promise.resolve(null);
-  }
-
-  brandCrestLoadPromise = new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => {
-      try {
-        const size = 384;
-        const canvas = document.createElement('canvas');
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          resolve(null);
-          return;
-        }
-        ctx.drawImage(img, 0, 0, size, size);
-        const imgData = ctx.getImageData(0, 0, size, size);
-        const d = imgData.data;
-        const total = size * size;
-        const visited = new Uint8Array(total);
-        const queue = new Int32Array(total);
-        let head = 0;
-        let tail = 0;
-
-        const isWhiteBg = (pIdx: number) => {
-          const i = pIdx * 4;
-          const r = d[i];
-          const g = d[i + 1];
-          const b = d[i + 2];
-          const mn = Math.min(r, g, b);
-          const mx = Math.max(r, g, b);
-          return mn >= 210 && mx - mn <= 30;
-        };
-
-        const enqueue = (x: number, y: number) => {
-          const pIdx = y * size + x;
-          if (!visited[pIdx] && isWhiteBg(pIdx)) {
-            visited[pIdx] = 1;
-            queue[tail++] = pIdx;
-          }
-        };
-
-        for (let x = 0; x < size; x++) {
-          enqueue(x, 0);
-          enqueue(x, size - 1);
-        }
-        for (let y = 1; y < size - 1; y++) {
-          enqueue(0, y);
-          enqueue(size - 1, y);
-        }
-
-        // Also seed outer filigree loops while keeping central dome & lantern highlights intact
-        for (let y = 0; y < size; y++) {
-          for (let x = 0; x < size; x++) {
-            const nx = x / size;
-            const ny = y / size;
-            if ((nx >= 0.27 && nx <= 0.72 && ny >= 0.22 && ny <= 0.52) || (nx >= 0.72 && nx <= 0.91 && ny >= 0.14 && ny <= 0.45)) {
-              continue;
-            }
-            const pIdx = y * size + x;
-            if (!visited[pIdx]) {
-              const i = pIdx * 4;
-              const r = d[i];
-              const g = d[i + 1];
-              const b = d[i + 2];
-              const mn = Math.min(r, g, b);
-              const mx = Math.max(r, g, b);
-              if (mn >= 245 && mx - mn <= 10) {
-                visited[pIdx] = 1;
-                queue[tail++] = pIdx;
-              }
-            }
-          }
-        }
-
-        while (head < tail) {
-          const pIdx = queue[head++];
-          const px = pIdx % size;
-          const py = (pIdx - px) / size;
-          if (px > 0) enqueue(px - 1, py);
-          if (px + 1 < size) enqueue(px + 1, py);
-          if (py > 0) enqueue(px, py - 1);
-          if (py + 1 < size) enqueue(px, py + 1);
-        }
-
-        let minX = size;
-        let minY = size;
-        let maxX = -1;
-        let maxY = -1;
-
-        for (let y = 0; y < size; y++) {
-          for (let x = 0; x < size; x++) {
-            const pIdx = y * size + x;
-            const i = pIdx * 4;
-            if (visited[pIdx]) {
-              d[i] = 0;
-              d[i + 1] = 0;
-              d[i + 2] = 0;
-              d[i + 3] = 0;
-            } else {
-              if (x < minX) minX = x;
-              if (y < minY) minY = y;
-              if (x > maxX) maxX = x;
-              if (y > maxY) maxY = y;
-            }
-          }
-        }
-
-        ctx.putImageData(imgData, 0, 0);
-        if (maxX > minX && maxY > minY) {
-          const cw = maxX - minX + 1;
-          const ch = maxY - minY + 1;
-          const cropCanvas = document.createElement('canvas');
-          cropCanvas.width = cw;
-          cropCanvas.height = ch;
-          const cropCtx = cropCanvas.getContext('2d');
-          if (cropCtx) {
-            cropCtx.drawImage(canvas, minX, minY, cw, ch, 0, 0, cw, ch);
-            cachedBrandCrestUrl = cropCanvas.toDataURL('image/png');
-            resolve(cachedBrandCrestUrl);
-            return;
-          }
-        }
-        cachedBrandCrestUrl = canvas.toDataURL('image/png');
-        resolve(cachedBrandCrestUrl);
-      } catch {
-        resolve(null);
-      }
-    };
-    img.onerror = () => resolve(null);
-    img.src = BRAND_CREST_SRC;
-  });
-
-  return brandCrestLoadPromise;
-}
-
-export const MosqueBrandEmblem: React.FC<{ className?: string }> = ({ className = 'w-12 h-11' }) => {
-  const [src, setSrc] = useState<string>(() => cachedBrandCrestUrl || '/icons/app-logo.png');
-
-  useEffect(() => {
-    if (cachedBrandCrestUrl) return;
-    let active = true;
-    extractTransparentBrandCrest().then((url) => {
-      if (active && url) {
-        setSrc(url);
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  return (
-    <div
-      className={`flex items-center justify-center shrink-0 ${className}`}
-      aria-hidden="true"
-    >
-      <img
-        src={src}
-        alt=""
-        className="w-full h-full object-contain drop-shadow-[0_2px_10px_rgba(243,212,120,0.35)] select-none pointer-events-none"
-      />
-    </div>
-  );
-};
+export const MosqueBrandEmblem: React.FC<{ className?: string }> = ({ className = 'w-12 h-11' }) => (
+  <div
+    className={`flex items-center justify-center shrink-0 ${className}`}
+    aria-hidden="true"
+  >
+    <img
+      src="/icons/app-logo.png"
+      alt="شعار صلاة المسلم"
+      className="w-full h-full object-contain drop-shadow-[0_2px_12px_rgba(243,212,120,0.42)] select-none pointer-events-none"
+    />
+  </div>
+);
 
 export const MosqueSunsetArtwork: React.FC<{ className?: string }> = ({ className = '' }) => (
   <svg
@@ -640,6 +477,224 @@ export const BasmalaPlaque: React.FC<{ className?: string }> = ({ className = ''
       alt="بسم الله الرحمن الرحيم"
       className={className}
     />
+  );
+};
+
+const BASMALA_BANNER_SRC = '/assets/aistudio/753692ae9284a62922063cb0a3cb3e92_db44cea6.jpg';
+interface ExtractedBannerData {
+  url: string;
+  aspectRatio: number;
+}
+let cachedBasmalaBanner: ExtractedBannerData | null = null;
+let basmalaBannerLoadPromise: Promise<ExtractedBannerData | null> | null = null;
+
+function extractTransparentBasmalaBanner(): Promise<ExtractedBannerData | null> {
+  if (cachedBasmalaBanner) return Promise.resolve(cachedBasmalaBanner);
+  if (basmalaBannerLoadPromise) return basmalaBannerLoadPromise;
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return Promise.resolve(null);
+  }
+
+  basmalaBannerLoadPromise = new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const w = img.naturalWidth || img.width;
+        const h = img.naturalHeight || img.height;
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(null);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        const imgData = ctx.getImageData(0, 0, w, h);
+        const d = imgData.data;
+        const total = w * h;
+        const visited = new Uint8Array(total);
+        const queue = new Int32Array(total);
+        let head = 0;
+        let tail = 0;
+
+        const isWhiteBg = (pIdx: number) => {
+          const i = pIdx * 4;
+          const r = d[i];
+          const g = d[i + 1];
+          const b = d[i + 2];
+          const mn = Math.min(r, g, b);
+          const mx = Math.max(r, g, b);
+          return mn >= 216 && mx - mn <= 28;
+        };
+
+        const enqueue = (x: number, y: number) => {
+          const pIdx = y * w + x;
+          if (!visited[pIdx] && isWhiteBg(pIdx)) {
+            visited[pIdx] = 1;
+            queue[tail++] = pIdx;
+          }
+        };
+
+        for (let x = 0; x < w; x++) {
+          enqueue(x, 0);
+          enqueue(x, h - 1);
+        }
+        for (let y = 1; y < h - 1; y++) {
+          enqueue(0, y);
+          enqueue(w - 1, y);
+        }
+
+        // Also seed enclosed bright white holes inside the right floral leaf curl
+        for (let y = 0; y < h; y++) {
+          for (let x = Math.floor(w * 0.72); x < w; x++) {
+            const pIdx = y * w + x;
+            if (!visited[pIdx]) {
+              const i = pIdx * 4;
+              const r = d[i];
+              const g = d[i + 1];
+              const b = d[i + 2];
+              const mn = Math.min(r, g, b);
+              const mx = Math.max(r, g, b);
+              if (mn >= 242 && mx - mn <= 14) {
+                visited[pIdx] = 1;
+                queue[tail++] = pIdx;
+              }
+            }
+          }
+        }
+
+        while (head < tail) {
+          const pIdx = queue[head++];
+          const px = pIdx % w;
+          const py = (pIdx - px) / w;
+          if (px > 0) enqueue(px - 1, py);
+          if (px + 1 < w) enqueue(px + 1, py);
+          if (py > 0) enqueue(px, py - 1);
+          if (py + 1 < h) enqueue(px, py + 1);
+        }
+
+        let minX = w;
+        let minY = h;
+        let maxX = -1;
+        let maxY = -1;
+
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const pIdx = y * w + x;
+            const i = pIdx * 4;
+            if (visited[pIdx]) {
+              d[i] = 0;
+              d[i + 1] = 0;
+              d[i + 2] = 0;
+              d[i + 3] = 0;
+            } else {
+              const touchesBg =
+                (x > 0 && visited[pIdx - 1]) ||
+                (x + 1 < w && visited[pIdx + 1]) ||
+                (y > 0 && visited[pIdx - w]) ||
+                (y + 1 < h && visited[pIdx + w]);
+              if (touchesBg) {
+                const mn = Math.min(d[i], d[i + 1], d[i + 2]);
+                const mx = Math.max(d[i], d[i + 1], d[i + 2]);
+                if (mn >= 182 && mx - mn <= 36) {
+                  d[i + 3] = Math.round(Math.max(0.08, Math.min(1, (234 - mn) / 52)) * 255);
+                }
+              }
+              if (x < minX) minX = x;
+              if (y < minY) minY = y;
+              if (x > maxX) maxX = x;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+
+        ctx.putImageData(imgData, 0, 0);
+
+        if (maxX > minX && maxY > minY) {
+          const cw = maxX - minX + 1;
+          const ch = maxY - minY + 1;
+          const cropCanvas = document.createElement('canvas');
+          cropCanvas.width = cw;
+          cropCanvas.height = ch;
+          const cropCtx = cropCanvas.getContext('2d');
+          if (cropCtx) {
+            cropCtx.drawImage(canvas, minX, minY, cw, ch, 0, 0, cw, ch);
+            cachedBasmalaBanner = {
+              url: cropCanvas.toDataURL('image/png'),
+              aspectRatio: cw / ch,
+            };
+            resolve(cachedBasmalaBanner);
+            return;
+          }
+        }
+
+        cachedBasmalaBanner = {
+          url: canvas.toDataURL('image/png'),
+          aspectRatio: w / h,
+        };
+        resolve(cachedBasmalaBanner);
+      } catch {
+        resolve(null);
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = BASMALA_BANNER_SRC;
+  });
+
+  return basmalaBannerLoadPromise;
+}
+
+export const BasmalaBanner: React.FC<{
+  className?: string;
+  textClassName?: string;
+}> = ({ className = '', textClassName = '' }) => {
+  const [banner, setBanner] = useState<ExtractedBannerData | null>(() => cachedBasmalaBanner);
+
+  useEffect(() => {
+    if (banner) return;
+    let active = true;
+    extractTransparentBasmalaBanner().then((res) => {
+      if (active && res) {
+        setBanner(res);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [banner]);
+
+  return (
+    <div
+      className={`relative flex items-center justify-center select-none pointer-events-none ${className}`}
+      style={{ aspectRatio: banner ? `${banner.aspectRatio}` : '4.9 / 1' }}
+    >
+      {banner ? (
+        <img
+          src={banner.url}
+          alt=""
+          aria-hidden="true"
+          className="w-full h-full object-contain drop-shadow-[0_3px_10px_rgba(0,0,0,0.55)]"
+        />
+      ) : (
+        <div
+          aria-hidden="true"
+          className="w-[92%] h-[68%] rounded-full border-2 border-[#F3D478] bg-[#04523E]"
+        />
+      )}
+
+      {/* Centered Basmala Calligraphy Safely Clear of the Right Floral Ornament */}
+      <div className="absolute left-[6%] right-[19%] top-[16%] bottom-[12%] flex items-center justify-center px-1">
+        <p
+          dir="rtl"
+          className={`font-amiri font-bold text-center whitespace-nowrap leading-none text-[#F8E4A0] [text-shadow:0_1px_6px_rgba(0,0,0,0.9),0_0_10px_rgba(243,212,120,0.35)] ${
+            textClassName || 'text-[clamp(0.92rem,1.45vw,1.35rem)]'
+          }`}
+        >
+          بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
+        </p>
+      </div>
+    </div>
   );
 };
 
