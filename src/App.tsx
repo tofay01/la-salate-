@@ -78,6 +78,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   adhanVolume: 0.85,
   keepScreenAwake: true,
   oledShift: false,
+  autoScreensaverMinutes: 5,
   quranAutoPlayOnScreensaver: true,
   quranReciterId: 'alafasy',
   quranSurahNumber: 1,
@@ -98,6 +99,8 @@ function loadSavedSettings(): AppSettings {
       ...parsed,
       citySelectionMode: parsed.citySelectionMode ?? 'auto',
       language: parsed.language ?? 'auto',
+      autoScreensaverMinutes:
+        typeof parsed.autoScreensaverMinutes === 'number' ? parsed.autoScreensaverMinutes : 5,
       quranAutoPlayOnScreensaver: parsed.quranAutoPlayOnScreensaver ?? true,
       quranReciterId: parsed.quranReciterId || 'alafasy',
       quranSurahNumber: parsed.quranSurahNumber || 1,
@@ -123,6 +126,11 @@ export default function App() {
   const [now, setNow] = useState<Date>(() => new Date());
   const [cityModalOpen, setCityModalOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isScreensaverActive, setIsScreensaverActive] = useState<boolean>(
+    () =>
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('screensaver') === '1'
+  );
   const [wakeLockActive, setWakeLockActive] = useState(false);
   const [systemLocaleTick, setSystemLocaleTick] = useState(0);
 
@@ -156,6 +164,10 @@ export default function App() {
   const quranAutoStartedRef = useRef<boolean>(false);
   const lastTriggeredRef = useRef<string>('');
   const wakeLockSentinelRef = useRef<{ release: () => Promise<void> } | null>(null);
+  const lastActivityAtRef = useRef<number>(Date.now());
+  const screensaverEnteredAtRef = useRef<number>(0);
+  const lastPointerPosRef = useRef<{ x: number; y: number }>({ x: -1, y: -1 });
+  const wasNativeFullscreenRef = useRef<boolean>(false);
 
   if (!audioControllerRef.current) {
     audioControllerRef.current = new AdhanAudioController();
@@ -292,6 +304,12 @@ export default function App() {
   audioMetaRef.current = audioMeta;
   const playErrorMsgRef = useRef(t.quran.playError);
   playErrorMsgRef.current = t.quran.playError;
+  const isScreensaverActiveRef = useRef(isScreensaverActive);
+  isScreensaverActiveRef.current = isScreensaverActive;
+  const adhanOpenRef = useRef(adhanOverlayState.isOpen);
+  adhanOpenRef.current = adhanOverlayState.isOpen;
+  const quranModalOpenRef = useRef(quranModalOpen);
+  quranModalOpenRef.current = quranModalOpen;
 
   const pauseQuran = useCallback(() => {
     const audio = quranAudioRef.current;
@@ -446,25 +464,130 @@ export default function App() {
     };
   }, []);
 
-  // Track Fullscreen changes & auto-stop auto-started Quran when exiting screensaver
+  const enterScreensaverMode = useCallback(
+    (tryBrowserFullscreen = true) => {
+      screensaverEnteredAtRef.current = Date.now();
+      setCityModalOpen(false);
+      setQuranModalOpen(false);
+      setActiveTab('home');
+      setIsScreensaverActive(true);
+
+      if (
+        settingsRef.current.quranAutoPlayOnScreensaver &&
+        !adhanOpenRef.current &&
+        (!quranAudioRef.current || quranAudioRef.current.paused)
+      ) {
+        startQuran(undefined, undefined, true);
+      }
+
+      if (tryBrowserFullscreen && !document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().catch(() => {});
+      }
+    },
+    [startQuran]
+  );
+
+  const exitScreensaverMode = useCallback(() => {
+    lastActivityAtRef.current = Date.now();
+    setIsScreensaverActive(false);
+
+    if (quranAutoStartedRef.current) {
+      pauseQuran();
+    }
+
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  }, [pauseQuran]);
+
+  // Track Fullscreen changes & sync True Screensaver Mode
   useEffect(() => {
     const handleFsChange = () => {
       const fsActive = Boolean(document.fullscreenElement);
       setIsFullscreen(fsActive);
       if (fsActive) {
-        if (
-          settingsRef.current.quranAutoPlayOnScreensaver &&
-          (!quranAudioRef.current || quranAudioRef.current.paused)
-        ) {
-          startQuran(undefined, undefined, true);
+        wasNativeFullscreenRef.current = true;
+        enterScreensaverMode(false);
+      } else {
+        if (wasNativeFullscreenRef.current && isScreensaverActiveRef.current) {
+          exitScreensaverMode();
         }
-      } else if (quranAutoStartedRef.current) {
-        pauseQuran();
+        wasNativeFullscreenRef.current = false;
       }
     };
     document.addEventListener('fullscreenchange', handleFsChange);
     return () => document.removeEventListener('fullscreenchange', handleFsChange);
-  }, [startQuran, pauseQuran]);
+  }, [enterScreensaverMode, exitScreensaverMode]);
+
+  // True 5-Minute Automatic Idle Screensaver + Instant Wake on User Activity
+  useEffect(() => {
+    const wakeIfActive = () => {
+      lastActivityAtRef.current = Date.now();
+      if (
+        isScreensaverActiveRef.current &&
+        !adhanOpenRef.current &&
+        Date.now() - screensaverEnteredAtRef.current > 1000
+      ) {
+        exitScreensaverMode();
+      }
+    };
+
+    const onKeyDown = () => {
+      wakeIfActive();
+    };
+    const onPointerDown = () => {
+      wakeIfActive();
+    };
+    const onTouchStart = () => {
+      wakeIfActive();
+    };
+    const onWheel = () => {
+      wakeIfActive();
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      const prev = lastPointerPosRef.current;
+      if (prev.x < 0) {
+        lastPointerPosRef.current = { x: e.clientX, y: e.clientY };
+        return;
+      }
+      const delta = Math.abs(e.clientX - prev.x) + Math.abs(e.clientY - prev.y);
+      if (delta > 18) {
+        lastPointerPosRef.current = { x: e.clientX, y: e.clientY };
+        wakeIfActive();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('touchstart', onTouchStart, true);
+    window.addEventListener('wheel', onWheel, { passive: true });
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+
+    const idleInterval = window.setInterval(() => {
+      const mins = settingsRef.current.autoScreensaverMinutes;
+      if (
+        !isScreensaverActiveRef.current &&
+        mins > 0 &&
+        !adhanOpenRef.current &&
+        !quranModalOpenRef.current &&
+        document.visibilityState === 'visible'
+      ) {
+        const idleMs = Date.now() - lastActivityAtRef.current;
+        if (idleMs >= mins * 60 * 1000) {
+          enterScreensaverMode(true);
+        }
+      }
+    }, 3000);
+
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('touchstart', onTouchStart, true);
+      window.removeEventListener('wheel', onWheel);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.clearInterval(idleInterval);
+    };
+  }, [enterScreensaverMode, exitScreensaverMode]);
 
   // Screen Wake Lock for Screensaver Mode
   const wakeLockSupported = typeof navigator !== 'undefined' && 'wakeLock' in navigator;
@@ -691,6 +814,7 @@ export default function App() {
   }, [clearAdhanStageTimer]);
 
   const handleStopAdhan = useCallback(() => {
+    lastActivityAtRef.current = Date.now();
     adhanSessionIdRef.current += 1;
     clearAdhanStageTimer();
     audioControllerRef.current?.stop();
@@ -794,26 +918,13 @@ export default function App() {
     );
   }, [resolvedLang]);
 
-  const handleToggleFullscreen = useCallback(async () => {
-    const entering = !document.fullscreenElement;
-    if (
-      entering &&
-      settingsRef.current.quranAutoPlayOnScreensaver &&
-      !adhanOverlayState.isOpen &&
-      (!quranAudioRef.current || quranAudioRef.current.paused)
-    ) {
-      startQuran(undefined, undefined, true);
+  const handleToggleFullscreen = useCallback(() => {
+    if (isScreensaverActiveRef.current || document.fullscreenElement) {
+      exitScreensaverMode();
+    } else {
+      enterScreensaverMode(true);
     }
-    try {
-      if (entering) {
-        await document.documentElement.requestFullscreen();
-      } else {
-        await document.exitFullscreen();
-      }
-    } catch {
-      // Ignore if fullscreen blocked
-    }
-  }, [adhanOverlayState.isOpen, startQuran]);
+  }, [enterScreensaverMode, exitScreensaverMode]);
 
   const handleToggleQuranPlay = useCallback(() => {
     if (quranIsPlaying) {
@@ -874,6 +985,8 @@ export default function App() {
     onBack: () => {
       if (adhanOverlayState.isOpen) {
         handleStopAdhan();
+      } else if (isScreensaverActive) {
+        exitScreensaverMode();
       } else if (quranModalOpen) {
         setQuranModalOpen(false);
       } else if (cityModalOpen) {
@@ -887,8 +1000,12 @@ export default function App() {
   return (
     <div
       className={`min-h-screen w-full relative flex flex-col text-[#F6F2E7] overflow-x-hidden ${
-        activeTab === 'home' ? 'tv:h-dvh tv:overflow-hidden' : ''
-      } ${settings.oledShift ? 'oled-shift-active' : ''}`}
+        isScreensaverActive
+          ? 'tv:h-dvh tv:overflow-hidden cursor-none'
+          : activeTab === 'home'
+          ? 'tv:h-dvh tv:overflow-hidden'
+          : ''
+      } ${settings.oledShift || isScreensaverActive ? 'oled-shift-active' : ''}`}
     >
       <img
         src="/assets/aistudio/Dark_Green_Zellige_Starburst_Mosaic_6f64dc49.png"
@@ -902,22 +1019,47 @@ export default function App() {
         className="fixed inset-0 pointer-events-none z-0 bg-[linear-gradient(180deg,rgba(5,36,28,0.74)_0%,rgba(6,44,34,0.70)_50%,rgba(4,26,20,0.80)_100%)]"
       />
 
-      {/* MOBILE BASMALA BANNER */}
-      <div className="tv:hidden relative z-20 w-full px-3 pt-2 pb-0.5 flex items-center justify-center shrink-0 pointer-events-none">
-        <BasmalaBanner
-          className="w-[min(86vw,310px)]"
-          textClassName="text-[clamp(1.05rem,4.6vw,1.4rem)]"
-        />
-      </div>
+      {/* PURE SCREENSAVER MINIMAL TOP STRIP (ACTIVE WHEN IDLE 5 MIN OR FULLSCREEN) */}
+      {isScreensaverActive ? (
+        <header className="relative z-20 w-full max-w-[1720px] mx-auto px-3 sm:px-5 tv:px-6 pt-1.5 tv:pt-[clamp(0.4rem,1dvh,0.75rem)] pb-0.5 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2 min-w-0 shrink-0">
+            <MosqueBrandEmblem className="w-[46px] h-[46px] sm:w-[58px] sm:h-[58px] tv:w-[clamp(3.25rem,8dvh,5.25rem)] tv:h-[clamp(3.25rem,8dvh,5.25rem)]" />
+            <h1 className="text-sm sm:text-base tv:text-[clamp(0.95rem,2dvh,1.4rem)] font-bold text-[#F8E4A0] whitespace-nowrap">
+              {t.appTitle}
+            </h1>
+          </div>
 
-      {/* TOP ACTION BAR (APP TITLE · BASMALA + HORIZONTAL TASKBAR · GPS & CONTROLS) */}
-      <header className="relative z-20 w-full max-w-[1720px] mx-auto px-3 sm:px-5 tv:px-5 pt-1 tv:pt-[clamp(0.35rem,0.9dvh,0.65rem)] pb-1 flex items-center justify-between gap-2 sm:gap-3 shrink-0">
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0 shrink-0">
-          <MosqueBrandEmblem className="w-[68px] h-[68px] sm:w-[82px] sm:h-[82px] tv:w-[clamp(4.75rem,11.5dvh,7.5rem)] tv:h-[clamp(4.75rem,11.5dvh,7.5rem)]" />
-          <h1 className="text-base sm:text-lg tv:text-[clamp(1rem,2.2dvh,1.6rem)] font-bold text-[#F8E4A0] whitespace-nowrap">
-            {t.appTitle}
-          </h1>
-        </div>
+          <BasmalaBanner
+            className="w-[180px] sm:w-[240px] lg:w-[280px]"
+            textClassName="text-[clamp(0.85rem,1.4vw,1.25rem)] tv:text-[clamp(0.9rem,2.1dvh,1.25rem)]"
+          />
+
+          <button
+            type="button"
+            onClick={exitScreensaverMode}
+            className="px-2.5 py-1 rounded-xl border border-[#F3D478]/40 bg-[#051E19]/60 text-[11px] sm:text-xs font-semibold text-[#D7E3DF]/70 hover:opacity-100 opacity-50 transition-opacity cursor-pointer whitespace-nowrap"
+          >
+            {t.settings.screensaverActiveBadge}
+          </button>
+        </header>
+      ) : (
+        <>
+          {/* MOBILE BASMALA BANNER */}
+          <div className="tv:hidden relative z-20 w-full px-3 pt-2 pb-0.5 flex items-center justify-center shrink-0 pointer-events-none">
+            <BasmalaBanner
+              className="w-[min(86vw,310px)]"
+              textClassName="text-[clamp(1.05rem,4.6vw,1.4rem)]"
+            />
+          </div>
+
+          {/* TOP ACTION BAR (APP TITLE · BASMALA + HORIZONTAL TASKBAR · GPS & CONTROLS) */}
+          <header className="relative z-20 w-full max-w-[1720px] mx-auto px-3 sm:px-5 tv:px-5 pt-1 tv:pt-[clamp(0.35rem,0.9dvh,0.65rem)] pb-1 flex items-center justify-between gap-2 sm:gap-3 shrink-0">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0 shrink-0">
+              <MosqueBrandEmblem className="w-[68px] h-[68px] sm:w-[82px] sm:h-[82px] tv:w-[clamp(4.75rem,11.5dvh,7.5rem)] tv:h-[clamp(4.75rem,11.5dvh,7.5rem)]" />
+              <h1 className="text-base sm:text-lg tv:text-[clamp(1rem,2.2dvh,1.6rem)] font-bold text-[#F8E4A0] whitespace-nowrap">
+                {t.appTitle}
+              </h1>
+            </div>
 
         {/* Center Stack: Basmala Banner Directly Above & Proportional to Horizontal Taskbar */}
         <div className="hidden tv:flex flex-col items-center justify-center gap-1 shrink-0">
@@ -1059,11 +1201,17 @@ export default function App() {
           </button>
         </div>
       </header>
+        </>
+      )}
 
       {/* MAIN SHELL */}
       <div
-        className={`relative z-10 flex-1 min-h-0 w-full max-w-[1720px] mx-auto px-3 sm:px-5 tv:px-5 pt-1 pb-24 flex flex-col ${
-          activeTab === 'home' ? 'tv:pb-1.5' : 'tv:pb-16'
+        className={`relative z-10 flex-1 min-h-0 w-full max-w-[1720px] mx-auto px-3 sm:px-5 tv:px-5 pt-1 flex flex-col ${
+          isScreensaverActive
+            ? 'pb-11 tv:pb-1.5'
+            : activeTab === 'home'
+            ? 'pb-24 tv:pb-1.5'
+            : 'pb-24 tv:pb-16'
         }`}
       >
         <main
@@ -1121,7 +1269,7 @@ export default function App() {
             <SettingsView
               lang={resolvedLang}
               settings={settings}
-              isFullscreen={isFullscreen}
+              isFullscreen={isFullscreen || isScreensaverActive}
               wakeLockSupported={wakeLockSupported}
               wakeLockActive={wakeLockActive}
               onUpdateSettings={handleUpdateSettings}
@@ -1135,35 +1283,37 @@ export default function App() {
       </div>
 
       {/* ANIMATED BOTTOM TICKER FOR AD'IYAH & HADITHS */}
-      <BottomTicker lang={resolvedLang} />
+      <BottomTicker lang={resolvedLang} isScreensaver={isScreensaverActive} />
 
       {/* MOBILE BOTTOM TAB BAR */}
-      <nav
-        aria-label="Quick Navigation"
-        className="tv:hidden fixed bottom-0 left-0 right-0 z-30 h-16 bg-[#051D18]/95 backdrop-blur-md border-t-2 border-[#F3D478] grid grid-cols-5 items-center gap-1.5 px-2"
-      >
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const active = activeTab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              data-tv-focusable="true"
-              onClick={() => setActiveTab(item.id)}
-              aria-label={item.label}
-              title={item.label}
-              className={`min-h-[46px] flex items-center justify-center rounded-xl border-2 transition-colors cursor-pointer ${
-                active
-                  ? 'border-[#FFF1B8] bg-[#D4AF37]/25 text-[#F8E4A0] shadow-[0_0_12px_rgba(243,212,120,0.32)]'
-                  : 'border-[#F3D478]/65 bg-[#07261F]/75 text-[#B7C9C3]'
-              }`}
-            >
-              <Icon className={`w-6 h-6 ${active ? 'text-[#FFF1B8]' : 'text-[#D4AF37]'}`} />
-            </button>
-          );
-        })}
-      </nav>
+      {!isScreensaverActive && (
+        <nav
+          aria-label="Quick Navigation"
+          className="tv:hidden fixed bottom-0 left-0 right-0 z-30 h-16 bg-[#051D18]/95 backdrop-blur-md border-t-2 border-[#F3D478] grid grid-cols-5 items-center gap-1.5 px-2"
+        >
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                data-tv-focusable="true"
+                onClick={() => setActiveTab(item.id)}
+                aria-label={item.label}
+                title={item.label}
+                className={`min-h-[46px] flex items-center justify-center rounded-xl border-2 transition-colors cursor-pointer ${
+                  active
+                    ? 'border-[#FFF1B8] bg-[#D4AF37]/25 text-[#F8E4A0] shadow-[0_0_12px_rgba(243,212,120,0.32)]'
+                    : 'border-[#F3D478]/65 bg-[#07261F]/75 text-[#B7C9C3]'
+                }`}
+              >
+                <Icon className={`w-6 h-6 ${active ? 'text-[#FFF1B8]' : 'text-[#D4AF37]'}`} />
+              </button>
+            );
+          })}
+        </nav>
+      )}
 
       {/* Modals & Overlays */}
       <CityModal

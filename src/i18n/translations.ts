@@ -303,6 +303,11 @@ export interface TranslationPack {
     quranAutoPlayOn: string;
     quranAutoPlayOff: string;
     quranAutoPlayHint: string;
+    autoScreensaverHeading: string;
+    autoScreensaverOff: string;
+    autoScreensaverMin: (min: number) => string;
+    autoScreensaverHint: string;
+    screensaverActiveBadge: string;
     tickerStyleHeading: string;
     tickerFontLabel: string;
     tickerSizeLabel: string;
@@ -559,6 +564,11 @@ const AR_PACK: TranslationPack = {
     quranAutoPlayOn: 'تلاوة القرآن مع شاشة التوقف: مفعّل',
     quranAutoPlayOff: 'تلاوة القرآن مع شاشة التوقف: متوقف',
     quranAutoPlayHint: 'يبدأ الاستماع للقرآن تلقائياً عند تفعيل شاشة التوقف',
+    autoScreensaverHeading: 'تشغيل شاشة التوقف تلقائياً عند الثبات',
+    autoScreensaverOff: 'معطّل',
+    autoScreensaverMin: (min) => (min === 1 ? 'دقيقة' : min === 2 ? 'دقيقتان' : `${min} دقائق`),
+    autoScreensaverHint: 'يتحول التطبيق تلقائياً إلى شاشة توقف كاملة عند عدم لمس الشاشة أو الريموت',
+    screensaverActiveBadge: 'وضع شاشة التوقف • اضغط للعودة',
     tickerStyleHeading: 'تخصيص الشريط السفلي (الأدعية والأحاديث)',
     tickerFontLabel: 'نوع الخط العربي',
     tickerSizeLabel: 'حجم الخط',
@@ -829,6 +839,11 @@ const EN_PACK: TranslationPack = {
     quranAutoPlayOn: 'Quran on Screensaver: On',
     quranAutoPlayOff: 'Quran on Screensaver: Off',
     quranAutoPlayHint: 'Automatically recites Quran when screensaver activates',
+    autoScreensaverHeading: 'Auto Screensaver After Idle',
+    autoScreensaverOff: 'Off',
+    autoScreensaverMin: (min) => `${min} min`,
+    autoScreensaverHint: 'Automatically enters pure full-screen screensaver mode when idle',
+    screensaverActiveBadge: 'Screensaver Mode • Tap or press to exit',
     tickerStyleHeading: 'Bottom Ticker Customization (Ad\'iyah & Hadiths)',
     tickerFontLabel: 'Arabic Font Style',
     tickerSizeLabel: 'Font Size',
@@ -1102,6 +1117,11 @@ const FR_PACK: TranslationPack = {
     quranAutoPlayOn: 'Coran sur écran de veille : Activé',
     quranAutoPlayOff: 'Coran sur écran de veille : Désactivé',
     quranAutoPlayHint: 'Lance la récitation automatiquement en mode veille',
+    autoScreensaverHeading: 'Écran de veille automatique après inactivité',
+    autoScreensaverOff: 'Désactivé',
+    autoScreensaverMin: (min) => `${min} min`,
+    autoScreensaverHint: 'Active automatiquement le mode écran de veille intégral après inactivité',
+    screensaverActiveBadge: 'Écran de veille • Appuyez pour quitter',
     tickerStyleHeading: 'Personnalisation du bandeau inférieur',
     tickerFontLabel: 'Police arabe',
     tickerSizeLabel: 'Taille du texte',

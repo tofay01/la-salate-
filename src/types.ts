@@ -106,6 +106,7 @@ export interface AppSettings {
   adhanVolume: number;
   keepScreenAwake: boolean;
   oledShift: boolean;
+  autoScreensaverMinutes: number;
   quranAutoPlayOnScreensaver: boolean;
   quranReciterId: string;
   quranSurahNumber: number;

@@ -352,6 +352,37 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div className="text-xs opacity-85 mt-0.5">{t.oledHint}</div>
           </button>
         </div>
+
+        {/* Auto Screensaver Idle Delay */}
+        <div className="rounded-2xl border-2 border-[#F3D478]/85 bg-[#051E19]/70 p-4 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-sm font-bold text-[#F6F2E7] flex items-center gap-2">
+              <Clock className="w-4 h-4 text-[#D4AF37]" />
+              <span>{t.autoScreensaverHeading}</span>
+            </div>
+            <span className="text-xs text-[#A8C0B8]">{t.autoScreensaverHint}</span>
+          </div>
+          <div className="grid grid-cols-5 gap-2">
+            {[0, 1, 3, 5, 10].map((mins) => {
+              const selected = settings.autoScreensaverMinutes === mins;
+              return (
+                <button
+                  key={mins}
+                  type="button"
+                  data-tv-focusable="true"
+                  onClick={() => onUpdateSettings({ autoScreensaverMinutes: mins })}
+                  className={`min-h-[44px] rounded-xl border-2 px-2 text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
+                    selected
+                      ? 'border-[#FFF1B8] bg-[#D4AF37]/25 text-[#F8E4A0] shadow-[0_0_12px_rgba(243,212,120,0.25)]'
+                      : 'border-[#F3D478]/70 bg-[#082922] text-[#A8C0B8] hover:border-[#F3D478]'
+                  }`}
+                >
+                  {mins === 0 ? t.autoScreensaverOff : t.autoScreensaverMin(mins)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </div>
 
       {/* Bottom Ticker Customization: Arabic Font, Font Size, Text Color & Background */}

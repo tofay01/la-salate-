@@ -5,6 +5,7 @@ import { ResolvedLanguage } from '../types';
 
 interface BottomTickerProps {
   lang: ResolvedLanguage;
+  isScreensaver?: boolean;
 }
 
 interface TickerEntry {
@@ -13,7 +14,7 @@ interface TickerEntry {
   source: string;
 }
 
-export const BottomTicker: React.FC<BottomTickerProps> = ({ lang }) => {
+export const BottomTicker: React.FC<BottomTickerProps> = ({ lang, isScreensaver = false }) => {
   const t = TRANSLATIONS[lang].ticker;
 
   const entries = useMemo<TickerEntry[]>(() => {
@@ -72,7 +73,9 @@ export const BottomTicker: React.FC<BottomTickerProps> = ({ lang }) => {
 
   return (
     <div
-      className="fixed bottom-16 left-0 right-0 z-20 tv:static tv:z-20 shrink-0 w-full border-t-2 border-[#F3D478] ticker-bar-surface backdrop-blur-md shadow-[0_-4px_20px_rgba(243,212,120,0.18)]"
+      className={`fixed ${
+        isScreensaver ? 'bottom-0' : 'bottom-16'
+      } left-0 right-0 z-20 tv:static tv:z-20 shrink-0 w-full border-t-2 border-[#F3D478] ticker-bar-surface backdrop-blur-md shadow-[0_-4px_20px_rgba(243,212,120,0.18)]`}
       aria-label={`${t.duaTag} & ${t.hadithTag}`}
     >
       <div className="islamic-ticker-viewport overflow-hidden w-full min-h-[38px] sm:min-h-[42px] py-1 flex items-center" dir="ltr">
