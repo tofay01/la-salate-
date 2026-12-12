@@ -131,6 +131,7 @@ export default function App() {
       typeof window !== 'undefined' &&
       new URLSearchParams(window.location.search).get('screensaver') === '1'
   );
+  const [showScreensaverToast, setShowScreensaverToast] = useState(false);
   const [wakeLockActive, setWakeLockActive] = useState(false);
   const [systemLocaleTick, setSystemLocaleTick] = useState(0);
 
@@ -166,6 +167,7 @@ export default function App() {
   const wakeLockSentinelRef = useRef<{ release: () => Promise<void> } | null>(null);
   const lastActivityAtRef = useRef<number>(Date.now());
   const screensaverEnteredAtRef = useRef<number>(0);
+  const screensaverToastTimerRef = useRef<number | null>(null);
   const lastPointerPosRef = useRef<{ x: number; y: number }>({ x: -1, y: -1 });
   const wasNativeFullscreenRef = useRef<boolean>(false);
 
@@ -471,6 +473,15 @@ export default function App() {
       setQuranModalOpen(false);
       setActiveTab('home');
       setIsScreensaverActive(true);
+      setShowScreensaverToast(true);
+
+      if (screensaverToastTimerRef.current !== null) {
+        window.clearTimeout(screensaverToastTimerRef.current);
+      }
+      screensaverToastTimerRef.current = window.setTimeout(() => {
+        setShowScreensaverToast(false);
+        screensaverToastTimerRef.current = null;
+      }, 3800);
 
       if (
         settingsRef.current.quranAutoPlayOnScreensaver &&
@@ -490,6 +501,11 @@ export default function App() {
   const exitScreensaverMode = useCallback(() => {
     lastActivityAtRef.current = Date.now();
     setIsScreensaverActive(false);
+    setShowScreensaverToast(false);
+    if (screensaverToastTimerRef.current !== null) {
+      window.clearTimeout(screensaverToastTimerRef.current);
+      screensaverToastTimerRef.current = null;
+    }
 
     if (quranAutoStartedRef.current) {
       pauseQuran();
@@ -507,7 +523,9 @@ export default function App() {
       setIsFullscreen(fsActive);
       if (fsActive) {
         wasNativeFullscreenRef.current = true;
-        enterScreensaverMode(false);
+        if (!isScreensaverActiveRef.current) {
+          enterScreensaverMode(false);
+        }
       } else {
         if (wasNativeFullscreenRef.current && isScreensaverActiveRef.current) {
           exitScreensaverMode();
@@ -519,32 +537,28 @@ export default function App() {
     return () => document.removeEventListener('fullscreenchange', handleFsChange);
   }, [enterScreensaverMode, exitScreensaverMode]);
 
-  // True 5-Minute Automatic Idle Screensaver + Instant Wake on User Activity
+  // True 5-Minute Automatic Idle Screensaver + Instant Wake on Explicit Interaction
   useEffect(() => {
-    const wakeIfActive = () => {
+    const handleExplicitWake = (e: Event) => {
       lastActivityAtRef.current = Date.now();
       if (
         isScreensaverActiveRef.current &&
         !adhanOpenRef.current &&
-        Date.now() - screensaverEnteredAtRef.current > 1000
+        Date.now() - screensaverEnteredAtRef.current > 1200
       ) {
+        e.preventDefault();
+        e.stopPropagation();
         exitScreensaverMode();
       }
     };
 
-    const onKeyDown = () => {
-      wakeIfActive();
-    };
-    const onPointerDown = () => {
-      wakeIfActive();
-    };
-    const onTouchStart = () => {
-      wakeIfActive();
-    };
     const onWheel = () => {
-      wakeIfActive();
+      lastActivityAtRef.current = Date.now();
     };
+
     const onPointerMove = (e: PointerEvent) => {
+      // Only reset the idle countdown while NOT in screensaver mode (never let cursor jitter exit screensaver!)
+      if (isScreensaverActiveRef.current) return;
       const prev = lastPointerPosRef.current;
       if (prev.x < 0) {
         lastPointerPosRef.current = { x: e.clientX, y: e.clientY };
@@ -553,13 +567,13 @@ export default function App() {
       const delta = Math.abs(e.clientX - prev.x) + Math.abs(e.clientY - prev.y);
       if (delta > 18) {
         lastPointerPosRef.current = { x: e.clientX, y: e.clientY };
-        wakeIfActive();
+        lastActivityAtRef.current = Date.now();
       }
     };
 
-    window.addEventListener('keydown', onKeyDown, true);
-    window.addEventListener('pointerdown', onPointerDown, true);
-    window.addEventListener('touchstart', onTouchStart, true);
+    window.addEventListener('keydown', handleExplicitWake, true);
+    window.addEventListener('pointerdown', handleExplicitWake, true);
+    window.addEventListener('touchstart', handleExplicitWake, true);
     window.addEventListener('wheel', onWheel, { passive: true });
     window.addEventListener('pointermove', onPointerMove, { passive: true });
 
@@ -580,12 +594,16 @@ export default function App() {
     }, 3000);
 
     return () => {
-      window.removeEventListener('keydown', onKeyDown, true);
-      window.removeEventListener('pointerdown', onPointerDown, true);
-      window.removeEventListener('touchstart', onTouchStart, true);
+      window.removeEventListener('keydown', handleExplicitWake, true);
+      window.removeEventListener('pointerdown', handleExplicitWake, true);
+      window.removeEventListener('touchstart', handleExplicitWake, true);
       window.removeEventListener('wheel', onWheel);
       window.removeEventListener('pointermove', onPointerMove);
       window.clearInterval(idleInterval);
+      if (screensaverToastTimerRef.current !== null) {
+        window.clearTimeout(screensaverToastTimerRef.current);
+        screensaverToastTimerRef.current = null;
+      }
     };
   }, [enterScreensaverMode, exitScreensaverMode]);
 
@@ -1001,7 +1019,7 @@ export default function App() {
     <div
       className={`min-h-screen w-full relative flex flex-col text-[#F6F2E7] overflow-x-hidden ${
         isScreensaverActive
-          ? 'tv:h-dvh tv:overflow-hidden cursor-none'
+          ? 'fixed inset-0 z-40 h-dvh overflow-y-auto tv:overflow-hidden bg-[#041814]'
           : activeTab === 'home'
           ? 'tv:h-dvh tv:overflow-hidden'
           : ''
@@ -1019,11 +1037,11 @@ export default function App() {
         className="fixed inset-0 pointer-events-none z-0 bg-[linear-gradient(180deg,rgba(5,36,28,0.74)_0%,rgba(6,44,34,0.70)_50%,rgba(4,26,20,0.80)_100%)]"
       />
 
-      {/* PURE SCREENSAVER MINIMAL TOP STRIP (ACTIVE WHEN IDLE 5 MIN OR FULLSCREEN) */}
+      {/* PURE SCREENSAVER TOP BAR (ZERO CONTROLS CLUTTER + BRIEF CONFIRMATION TOAST) */}
       {isScreensaverActive ? (
-        <header className="relative z-20 w-full max-w-[1720px] mx-auto px-3 sm:px-5 tv:px-6 pt-1.5 tv:pt-[clamp(0.4rem,1dvh,0.75rem)] pb-0.5 flex items-center justify-between gap-2 shrink-0">
+        <header className="relative z-20 w-full max-w-[1720px] mx-auto px-3 sm:px-5 tv:px-6 pt-1.5 tv:pt-[clamp(0.35rem,0.9dvh,0.7rem)] pb-0.5 flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0 shrink-0">
-            <MosqueBrandEmblem className="w-[46px] h-[46px] sm:w-[58px] sm:h-[58px] tv:w-[clamp(3.25rem,8dvh,5.25rem)] tv:h-[clamp(3.25rem,8dvh,5.25rem)]" />
+            <MosqueBrandEmblem className="w-[44px] h-[44px] sm:w-[54px] sm:h-[54px] tv:w-[clamp(3rem,7.2dvh,4.75rem)] tv:h-[clamp(3rem,7.2dvh,4.75rem)]" />
             <h1 className="text-sm sm:text-base tv:text-[clamp(0.95rem,2dvh,1.4rem)] font-bold text-[#F8E4A0] whitespace-nowrap">
               {t.appTitle}
             </h1>
@@ -1037,10 +1055,16 @@ export default function App() {
           <button
             type="button"
             onClick={exitScreensaverMode}
-            className="px-2.5 py-1 rounded-xl border border-[#F3D478]/40 bg-[#051E19]/60 text-[11px] sm:text-xs font-semibold text-[#D7E3DF]/70 hover:opacity-100 opacity-50 transition-opacity cursor-pointer whitespace-nowrap"
+            className="px-2.5 py-1 rounded-xl border border-[#F3D478]/45 bg-[#051E19]/75 text-[11px] sm:text-xs font-semibold text-[#F3D478]/85 hover:opacity-100 opacity-65 transition-opacity cursor-pointer whitespace-nowrap"
           >
             {t.settings.screensaverActiveBadge}
           </button>
+
+          {showScreensaverToast && (
+            <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-5 py-2 rounded-2xl border-2 border-[#FFF1B8] bg-[#06241D]/95 text-xs sm:text-sm font-bold text-[#FFF4CC] shadow-[0_0_24px_rgba(243,212,120,0.45)] pointer-events-none whitespace-nowrap">
+              {t.settings.screensaverEnteredToast}
+            </div>
+          )}
         </header>
       ) : (
         <>

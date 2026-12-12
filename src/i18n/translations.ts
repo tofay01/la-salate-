@@ -308,6 +308,7 @@ export interface TranslationPack {
     autoScreensaverMin: (min: number) => string;
     autoScreensaverHint: string;
     screensaverActiveBadge: string;
+    screensaverEnteredToast: string;
     tickerStyleHeading: string;
     tickerFontLabel: string;
     tickerSizeLabel: string;
@@ -551,8 +552,8 @@ const AR_PACK: TranslationPack = {
     hijriAuto: 'تلقائي (0)',
     hijriDays: (offset) => (offset > 0 ? `+${offset} يوم` : `${offset} يوم`),
     screensaverHeading: 'خيارات شاشة التوقف و Android TV',
-    enterFullscreen: 'تشغيل ملء الشاشة (شاشة توقف)',
-    exitFullscreen: 'إنهاء وضع ملء الشاشة',
+    enterFullscreen: 'تشغيل شاشة التوقف الآن (ملء الشاشة)',
+    exitFullscreen: 'إنهاء وضع شاشة التوقف',
     wakeLockOn: 'منع إغلاق الشاشة: مفعّل',
     wakeLockOff: 'منع إغلاق الشاشة: متوقف',
     wakeLockActiveHint: 'الشاشة ستبقى مضاءة كشاشة توقف',
@@ -568,7 +569,8 @@ const AR_PACK: TranslationPack = {
     autoScreensaverOff: 'معطّل',
     autoScreensaverMin: (min) => (min === 1 ? 'دقيقة' : min === 2 ? 'دقيقتان' : `${min} دقائق`),
     autoScreensaverHint: 'يتحول التطبيق تلقائياً إلى شاشة توقف كاملة عند عدم لمس الشاشة أو الريموت',
-    screensaverActiveBadge: 'وضع شاشة التوقف • اضغط للعودة',
+    screensaverActiveBadge: 'وضع شاشة التوقف • اضغط للخروج',
+    screensaverEnteredToast: 'تم تفعيل وضع شاشة التوقف — المس الشاشة أو اضغط أي زر للعودة',
     tickerStyleHeading: 'تخصيص الشريط السفلي (الأدعية والأحاديث)',
     tickerFontLabel: 'نوع الخط العربي',
     tickerSizeLabel: 'حجم الخط',
@@ -826,8 +828,8 @@ const EN_PACK: TranslationPack = {
     hijriAuto: 'Auto (0)',
     hijriDays: (offset) => (offset > 0 ? `+${offset} d` : `${offset} d`),
     screensaverHeading: 'Screensaver & Android TV Options',
-    enterFullscreen: 'Enter Fullscreen (Screensaver)',
-    exitFullscreen: 'Exit Fullscreen',
+    enterFullscreen: 'Start Screensaver Now (Fullscreen)',
+    exitFullscreen: 'Exit Screensaver',
     wakeLockOn: 'Keep Screen Awake: On',
     wakeLockOff: 'Keep Screen Awake: Off',
     wakeLockActiveHint: 'Screen stays awake as a screensaver',
@@ -843,7 +845,8 @@ const EN_PACK: TranslationPack = {
     autoScreensaverOff: 'Off',
     autoScreensaverMin: (min) => `${min} min`,
     autoScreensaverHint: 'Automatically enters pure full-screen screensaver mode when idle',
-    screensaverActiveBadge: 'Screensaver Mode • Tap or press to exit',
+    screensaverActiveBadge: 'Screensaver Mode • Tap to Exit',
+    screensaverEnteredToast: 'Screensaver Mode Active — Tap screen or press any key to exit',
     tickerStyleHeading: 'Bottom Ticker Customization (Ad\'iyah & Hadiths)',
     tickerFontLabel: 'Arabic Font Style',
     tickerSizeLabel: 'Font Size',
@@ -1104,8 +1107,8 @@ const FR_PACK: TranslationPack = {
     hijriAuto: 'Auto (0)',
     hijriDays: (offset) => (offset > 0 ? `+${offset} j` : `${offset} j`),
     screensaverHeading: 'Options écran de veille & Android TV',
-    enterFullscreen: 'Plein écran (Écran de veille)',
-    exitFullscreen: 'Quitter le plein écran',
+    enterFullscreen: 'Lancer l’écran de veille (Plein écran)',
+    exitFullscreen: 'Quitter l’écran de veille',
     wakeLockOn: 'Maintenir l’écran allumé : Oui',
     wakeLockOff: 'Maintenir l’écran allumé : Non',
     wakeLockActiveHint: 'L’écran reste allumé en veille',
@@ -1121,7 +1124,8 @@ const FR_PACK: TranslationPack = {
     autoScreensaverOff: 'Désactivé',
     autoScreensaverMin: (min) => `${min} min`,
     autoScreensaverHint: 'Active automatiquement le mode écran de veille intégral après inactivité',
-    screensaverActiveBadge: 'Écran de veille • Appuyez pour quitter',
+    screensaverActiveBadge: 'Écran de veille • Quitter',
+    screensaverEnteredToast: 'Écran de veille activé — Touchez ou appuyez sur une touche pour quitter',
     tickerStyleHeading: 'Personnalisation du bandeau inférieur',
     tickerFontLabel: 'Police arabe',
     tickerSizeLabel: 'Taille du texte',
